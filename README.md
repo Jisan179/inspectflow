@@ -44,6 +44,46 @@ The free API sleeps after 15 idle minutes, so the first request can take up to a
 
 ---
 
+## Working with a client, step by step
+
+A typical project has two people: a **developer** who builds a website and a **client** who tests it and asks for changes. Both need their own account.
+
+### How accounts and roles work
+
+- Registration asks only for a name, an email and a password. **An account has no role.**
+- A role belongs to a **project**, not to a person. The same person can be a Project Lead in one project and a Tester / Client in another.
+- There are three project roles: **Project Lead**, **Developer** and **Tester / Client**. Tester and Client are the same role, shown as one option in the interface. The four demo accounts are four people holding three roles.
+- Whoever **creates a project becomes its Project Lead**. Everyone else is added to the project by that Lead, with a role chosen at that moment.
+
+### The path
+
+| # | Who | What happens |
+| :-: | --- | --- |
+| 1 | Developer | Registers and creates a project with the staging site URL and its allowed origin. The developer is the project's Project Lead and receives a widget key. |
+| 2 | Developer | Deploys the website to a staging address of their choice and adds the one-line widget script (copy it from Project settings or Widget studio). |
+| 3 | Client | Registers their own account. At this point the client cannot see the project yet. |
+| 4 | Developer | Opens **Members, Add member**, enters the client's email and picks **Tester / Client**. |
+| 5 | Client | Opens the staging site, clicks **Report issue**, signs in, circles the problem, blurs anything private and sends. A ticket reaches the developer with the screenshot, console errors, failed requests, page and browser. |
+| 6 | Developer | Triages the ticket, fixes it and marks it resolved. A merged, linked pull request resolves it automatically. |
+| 7 | Client | Retests on the staging site and presses **Verify fix**, or **Reopen** if it still fails. |
+| 8 | Developer | Registers the build (branch, commit, preview URL) and marks it **ready for review**. |
+| 9 | Client | Opens the build review. With no blocking tickets left, approves the build, or asks for changes with a note. The decision is stored with the person, the time and the commit. |
+
+Steps 5 to 9 repeat for every build.
+
+### What InspectFlow does not do
+
+- It does **not host or upload the developer's website**. The developer deploys it anywhere and InspectFlow attaches to it through the widget script. Builds record the branch, commit and preview URL, not the code.
+- There are **no email invitations**. The client registers first, then the Project Lead adds them by email.
+- There are **no email notifications**. Assignments, comments, retests and build reviews appear in the dashboard.
+- The role cannot be chosen at registration. It is chosen when a Lead adds someone to a project.
+
+### Looking around without a project
+
+A new account has no projects and shows an empty Projects page. To see a populated project, use **Explore the live demo** on the landing page, or the four role buttons on the sign-in page. The demo accounts are shared and public, so treat the demo project as disposable.
+
+---
+
 ## What is new in Release 2
 
 ### Backend
