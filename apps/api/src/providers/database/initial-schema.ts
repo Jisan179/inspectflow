@@ -1,5 +1,12 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
+// Columns the entities declare today but that a later migration adds. A database
+// created by the earlier Prisma version has none of them yet, so the adoption
+// check below must not demand them.
+const ADDED_BY_LATER_MIGRATIONS: Record<string, string[]> = {
+  Ticket: ["priority"],
+};
+
 export class InitialSchema1763100000000 implements MigrationInterface {
   async up(runner: QueryRunner) {
     const entities = runner.connection.entityMetadatas;
@@ -16,7 +23,10 @@ export class InitialSchema1763100000000 implements MigrationInterface {
         if (
           !table ||
           entity.columns.some(
-            (column) => !table.findColumnByName(column.databaseName),
+            (column) =>
+              !ADDED_BY_LATER_MIGRATIONS[entity.tableName]?.includes(
+                column.databaseName,
+              ) && !table.findColumnByName(column.databaseName),
           )
         ) {
           throw new Error(
