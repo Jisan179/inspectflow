@@ -49,18 +49,19 @@ export default function RegisterPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
-      <p className="mt-1 text-sm text-muted">Start a project or get added to one by your team lead.</p>
+      <h1 className="text-3xl font-bold">Create your account</h1>
+      <p className="mt-1.5 text-sm text-muted">Start a project of your own, or get added to one by your project lead. It takes under a minute.</p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
-        <Field label="Full name" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} />
-        <Field label="Email" type="email" autoComplete="username" value={form.email} onChange={set("email")} error={errors.email} />
-        <Field label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
+        <Field label="Full name" name="name" autoComplete="name" placeholder="Maya Rahman" value={form.name} onChange={set("name")} error={errors.name} />
+        <Field label="Email" name="email" type="email" autoComplete="username" spellCheck={false} placeholder="you@company.com" value={form.email} onChange={set("email")} error={errors.email} />
+        <Field label="Password" name="password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
         {formError && <p className="rounded-lg bg-dangersoft px-3 py-2 text-sm text-danger" role="alert">{formError}</p>}
-        <Button type="submit" variant="primary" className="w-full" loading={busy}>Create account</Button>
+        <Button type="submit" variant="primary" className="w-full py-2.5" loading={busy}>Create account</Button>
       </form>
       <p className="mt-4 text-center text-sm text-muted">
-        Already registered? <Link href="/login" className="font-medium text-brand hover:underline">Sign in</Link>
+        Already have an account? <Link href="/login" className="font-semibold text-ink underline underline-offset-4 hover:no-underline">Sign in</Link>
       </p>
+      <p className="mt-6 rounded-xl bg-surface2 px-4 py-3 text-sm text-muted">Just looking around? <Link href="/login?demo=lead" className="font-semibold text-ink underline underline-offset-4 hover:no-underline">Open the demo project</Link> instead. No sign-up needed.</p>
     </>
   );
 }

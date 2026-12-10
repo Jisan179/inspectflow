@@ -1,4 +1,10 @@
-import { Prisma, ProjectRole, TicketSeverity, TicketStatus } from "@prisma/client";
+import { Ticket } from "@/providers/database/entities";
+import { FindOptionsWhere, In, Not } from "typeorm";
+import {
+  ProjectRole,
+  TicketSeverity,
+  TicketStatus,
+} from "@/providers/database/entities";
 
 const { TESTER_CLIENT, DEVELOPER, LEAD } = ProjectRole;
 
@@ -60,9 +66,9 @@ export const BLOCKING_SEVERITIES: TicketSeverity[] = [
   TicketSeverity.BLOCKER,
 ];
 
-export const blockingWhere: Prisma.TicketWhereInput = {
-  severity: { in: BLOCKING_SEVERITIES },
-  status: { not: TicketStatus.VERIFIED },
+export const blockingWhere: FindOptionsWhere<Ticket> = {
+  severity: In(BLOCKING_SEVERITIES),
+  status: Not(TicketStatus.VERIFIED),
 };
 
 export const isBlocking = (t: {

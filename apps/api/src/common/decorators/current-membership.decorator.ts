@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
-import { Membership } from "@prisma/client";
+import { Membership } from "@/providers/database/entities";
 
 /** Membership of the caller in the :projectId project (set by ProjectRolesGuard). */
 export const CurrentMembership = createParamDecorator(

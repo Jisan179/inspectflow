@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { EntityNotFoundError, QueryFailedError } from "typeorm";
 import { Request, Response } from "express";
 
 /**
@@ -36,23 +36,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = b.message ?? exception.message;
         error = b.error ?? exception.name;
       }
-    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      // Map common database errors to meaningful HTTP codes.
-      if (exception.code === "P2002") {
-        status = HttpStatus.CONFLICT;
-        message = "A record with these values already exists";
-        error = "Conflict";
-      } else if (exception.code === "P2025") {
-        status = HttpStatus.NOT_FOUND;
-        message = "Record not found";
-        error = "Not Found";
-      } else if (exception.code === "P2003") {
-        status = HttpStatus.CONFLICT;
-        message = "The record is referenced by other data";
-        error = "Conflict";
-      } else {
-        this.logger.error(`Prisma ${exception.code}: ${exception.message}`);
-      }
+    } else if (exception instanceof EntityNotFoundError) {
+      status = HttpStatus.NOT_FOUND;
+      message = "Record not found";
+      error = "Not Found";
+    } else if (
+      exception instanceof QueryFailedError &&
+      ["23505", "23503"].includes(exception.driverError.code)
+    ) {
+      status = HttpStatus.CONFLICT;
+      message =
+        exception.driverError.code === "23505"
+          ? "A record with these values already exists"
+          : "The record is referenced by other data";
+      error = "Conflict";
     } else {
       this.logger.error(
         exception instanceof Error ? exception.stack : String(exception),

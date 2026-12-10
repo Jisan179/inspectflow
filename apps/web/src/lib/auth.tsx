@@ -1,12 +1,20 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, session } from "./api";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { api, ApiError } from "./api";
 import type { User } from "./types";
 
 interface AuthState {
   user: User | null;
   loading: boolean;
+  error: Error | null;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -18,16 +26,20 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
   const refreshUser = useCallback(async () => {
-    if (!session.hasToken()) {
-      setUser(null);
-      return;
-    }
+    setError(null);
     try {
       setUser(await api<User>("/auth/me"));
-    } catch {
-      setUser(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setUser(null);
+      else
+        setError(
+          err instanceof Error
+            ? err
+            : new Error("Unable to check your session"),
+        );
     }
   }, []);
 
@@ -35,25 +47,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUser().finally(() => setLoading(false));
   }, [refreshUser]);
 
-  const startSession = (data: { accessToken: string; refreshToken: string; user: User }) => {
-    session.save(data.accessToken, data.refreshToken);
-    setUser(data.user);
-  };
-
   const value: AuthState = {
     user,
     loading,
+    error,
     refreshUser,
-    login: async (email, password) =>
-      startSession(await api("/auth/login", { method: "POST", body: { email, password }, auth: false })),
-    register: async (name, email, password) =>
-      startSession(await api("/auth/register", { method: "POST", body: { name, email, password }, auth: false })),
+    login: async (email, password) => {
+      const result = await api<{ user: User }>("/auth/login", {
+        method: "POST",
+        body: { email, password },
+        auth: false,
+      });
+      setError(null);
+      setUser(result.user);
+    },
+    register: async (name, email, password) => {
+      const result = await api<{ user: User }>("/auth/register", {
+        method: "POST",
+        body: { name, email, password },
+        auth: false,
+      });
+      setError(null);
+      setUser(result.user);
+    },
     logout: async () => {
-      const refreshToken = session.refreshToken();
-      if (refreshToken) {
-        await api("/auth/logout", { method: "POST", body: { refreshToken }, auth: false }).catch(() => {});
-      }
-      session.clear();
+      await api("/auth/logout", { method: "POST", auth: false });
+      setError(null);
       setUser(null);
     },
   };

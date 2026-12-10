@@ -1,8 +1,17 @@
+import { QueryFailedError } from "typeorm";
+import { EntityManager, In, IsNull } from "typeorm";
+import { insertRow, updateRow } from "@/providers/database/queries";
+import {
+  ActivityLogEntity,
+  ProjectEntity,
+  TicketEntity,
+  WebhookDeliveryEntity,
+} from "@/providers/database/entities";
 import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
-import { Prisma, TicketStatus } from "@prisma/client";
+import { TicketStatus } from "@/providers/database/entities";
 import { createHmac, randomUUID } from "crypto";
 import { safeEqual } from "@/common/utils/crypto";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 
 /** GitHub signs the raw request body: "sha256=" + HMAC-SHA256(secret, body). */
 export function computeSignature(secret: string, rawBody: Buffer | string) {
@@ -28,7 +37,7 @@ export interface WebhookResult {
 export class GithubService {
   private readonly logger = new Logger(GithubService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   /**
    * Handles one GitHub delivery.
@@ -48,7 +57,9 @@ export class GithubService {
   ): Promise<WebhookResult> {
     const repo = String(payload?.repository?.full_name ?? "").toLowerCase();
     const project = repo
-      ? await this.prisma.project.findUnique({ where: { githubRepo: repo } })
+      ? await this.database.manager
+          .getRepository(ProjectEntity)
+          .findOne({ where: { githubRepo: repo } })
       : null;
     // Same error for unknown repo and bad signature: no information leak.
     if (!project?.webhookSecret || !rawBody) {
@@ -57,35 +68,39 @@ export class GithubService {
 
     if (!isValidSignature(project.webhookSecret, rawBody, signature)) {
       // Keep a record of the rejected attempt for the delivery history.
-      await this.prisma.webhookDelivery.create({
-        data: {
+      await insertRow(
+        this.database.manager.getRepository(WebhookDeliveryEntity),
+        {
           projectId: project.id,
           event,
           deliveryId: `${deliveryId}#invalid-${randomUUID().slice(0, 8)}`,
           signatureValid: false,
           outcome: "rejected: invalid signature",
         },
-      });
+      );
       throw new UnauthorizedException("Invalid webhook signature");
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        // First statement: throws P2002 for a replayed delivery id.
-        const delivery = await tx.webhookDelivery.create({
-          data: { projectId: project.id, event, deliveryId, signatureValid: true },
-        });
+      return await this.database.source.transaction(async (tx) => {
+        // First statement: raises a PostgreSQL unique-constraint error for a replayed delivery id.
+        const delivery = await insertRow(
+          tx.getRepository(WebhookDeliveryEntity),
+          { projectId: project.id, event, deliveryId, signatureValid: true },
+        );
         const outcome = await this.applyEvent(tx, project.id, event, payload);
-        await tx.webhookDelivery.update({
-          where: { id: delivery.id },
-          data: { outcome },
-        });
+        await updateRow(
+          tx.getRepository(WebhookDeliveryEntity),
+          { id: delivery.id },
+          { outcome },
+        );
         return { received: true as const, outcome };
       });
     } catch (error) {
       if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
+        error instanceof QueryFailedError &&
+        error.driverError.code === "23505" &&
+        error.driverError.constraint === "WebhookDelivery_deliveryId_key"
       ) {
         this.logger.log(`Ignored duplicate delivery ${deliveryId}`);
         return { received: true, duplicate: true };
@@ -95,7 +110,7 @@ export class GithubService {
   }
 
   private async applyEvent(
-    tx: Prisma.TransactionClient,
+    tx: EntityManager,
     projectId: string,
     event: string,
     payload: any,
@@ -112,49 +127,60 @@ export class GithubService {
     // Opened or updated PR: attach its number to tickets linked by branch.
     if (["opened", "reopened", "synchronize", "edited"].includes(action)) {
       if (!branch) return "ignored: no branch";
-      const linked = await tx.ticket.updateMany({
-        where: { projectId, branch, prNumber: null },
-        data: { prNumber: number },
-      });
-      return `linked PR #${number} to ${linked.count} ticket(s)`;
+      const linked = await tx
+        .getRepository(TicketEntity)
+        .update(
+          { projectId, branch, prNumber: IsNull() },
+          { prNumber: number },
+        );
+      return `linked PR #${number} to ${linked.affected ?? 0} ticket(s)`;
     }
 
     if (action !== "closed") return `ignored: pull_request ${action}`;
     if (!pr?.merged) return `ignored: PR #${number} closed without merge`;
 
     // Merged: resolve every open ticket linked to this PR or its branch.
-    const tickets = await tx.ticket.findMany({
-      where: {
-        projectId,
-        status: { in: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS] },
-        OR: [{ prNumber: number }, ...(branch ? [{ branch }] : [])],
-      },
-      select: { id: true },
-    });
-    if (tickets.length === 0) return `PR #${number} merged: no linked open tickets`;
+    const tickets = await tx
+      .getRepository(TicketEntity)
+      .find({
+        where: [{ prNumber: number }, ...(branch ? [{ branch }] : [])].map(
+          (match) => ({
+            ...{
+              projectId,
+              status: In([TicketStatus.OPEN, TicketStatus.IN_PROGRESS]),
+            },
+            ...match,
+          }),
+        ),
+        select: { id: true },
+      });
+    if (tickets.length === 0)
+      return `PR #${number} merged: no linked open tickets`;
 
-    await tx.ticket.updateMany({
-      where: { id: { in: tickets.map((t) => t.id) } },
-      data: {
+    await tx.getRepository(TicketEntity).update(
+      { id: In(tickets.map((t) => t.id)) },
+      {
         status: TicketStatus.RESOLVED,
         resolvedAt: new Date(),
         prNumber: number,
       },
-    });
-    await tx.activityLog.createMany({
-      data: tickets.map((t) => ({
-        projectId,
-        ticketId: t.id,
-        actorId: null,
-        action: "ticket.auto_resolved",
-        metadata: {
-          prNumber: number,
-          branch: branch ?? null,
-          mergedBy: pr?.merged_by?.login ?? null,
-          mergeCommit: pr?.merge_commit_sha ?? null,
-        },
-      })),
-    });
+    );
+    await tx.getRepository(ActivityLogEntity).insert(
+      tickets
+        .map((t) => ({
+          projectId,
+          ticketId: t.id,
+          actorId: null,
+          action: "ticket.auto_resolved",
+          metadata: {
+            prNumber: number,
+            branch: branch ?? null,
+            mergedBy: pr?.merged_by?.login ?? null,
+            mergeCommit: pr?.merge_commit_sha ?? null,
+          },
+        }))
+        .map((row) => ({ id: randomUUID(), ...row })),
+    );
     return `resolved ${tickets.length} ticket(s) via PR #${number}`;
   }
 }

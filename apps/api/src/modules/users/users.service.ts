@@ -1,22 +1,27 @@
+import { IsNull } from "typeorm";
+import { updateRow } from "@/providers/database/queries";
+import { RefreshTokenEntity, UserEntity } from "@/providers/database/entities";
 import {
   BadRequestException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 import { BCRYPT_ROUNDS } from "@/modules/auth/auth.service";
 import { UpdateProfileDto } from "./dto/user.dto";
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   getProfile(userId: string) {
-    return this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { id: true, name: true, email: true, createdAt: true },
-    });
+    return this.database.manager
+      .getRepository(UserEntity)
+      .findOneOrFail({
+        where: { id: userId },
+        select: { id: true, name: true, email: true, createdAt: true },
+      });
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
@@ -27,21 +32,24 @@ export class UsersService {
       if (!dto.currentPassword) {
         throw new BadRequestException("currentPassword is required");
       }
-      const user = await this.prisma.user.findUniqueOrThrow({
-        where: { id: userId },
-      });
+      const user = await this.database.manager
+        .getRepository(UserEntity)
+        .findOneOrFail({ where: { id: userId } });
       if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
         throw new UnauthorizedException("Current password is incorrect");
       }
       data.passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
     }
-    await this.prisma.user.update({ where: { id: userId }, data });
+    await updateRow(
+      this.database.manager.getRepository(UserEntity),
+      { id: userId },
+      data,
+    );
     // Changing the password signs out every other session.
     if (data.passwordHash) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      await this.database.manager
+        .getRepository(RefreshTokenEntity)
+        .update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
     }
     return this.getProfile(userId);
   }

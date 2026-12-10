@@ -1,7 +1,8 @@
+import { MembershipEntity, ProjectEntity } from "@/providers/database/entities";
 import { INestApplication } from "@nestjs/common";
-import { ProjectRole } from "@prisma/client";
+import { ProjectRole } from "@/providers/database/entities";
 import request from "supertest";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 import {
   auth,
   createProjectWithTeam,
@@ -12,12 +13,12 @@ import {
 
 describe("Projects, memberships and per-project authorization (e2e)", () => {
   let app: INestApplication;
-  let prisma: PrismaService;
+  let database: DatabaseService;
   const server = () => app.getHttpServer();
 
   beforeAll(async () => {
-    ({ app, prisma } = await createTestApp());
-    await resetDb(prisma);
+    ({ app, database } = await createTestApp());
+    await resetDb(database);
   });
   afterAll(() => app.close());
 
@@ -33,19 +34,28 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
     expect(res.body.apiKeyHash).toBeUndefined();
 
     // Later reads never include the key or hash.
-    const again = await request(server()).get(`/projects/${res.body.id}`).set(auth(lead)).expect(200);
+    const again = await request(server())
+      .get(`/projects/${res.body.id}`)
+      .set(auth(lead))
+      .expect(200);
     expect(again.body.widgetKey).toBeUndefined();
     expect(again.body.apiKeyHash).toBeUndefined();
     expect(again.body.webhookSecret).toBeUndefined();
 
     // Only a hash is stored.
-    const row = await prisma.project.findUniqueOrThrow({ where: { id: res.body.id } });
+    const row = await database.manager
+      .getRepository(ProjectEntity)
+      .findOneOrFail({ where: { id: res.body.id } });
     expect(row.apiKeyHash).not.toContain(res.body.widgetKey);
   });
 
   it("validates project input", async () => {
     const lead = await registerUser(app);
-    await request(server()).post("/projects").set(auth(lead)).send({ name: "x" }).expect(400);
+    await request(server())
+      .post("/projects")
+      .set(auth(lead))
+      .send({ name: "x" })
+      .expect(400);
     await request(server())
       .post("/projects")
       .set(auth(lead))
@@ -68,7 +78,10 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
     });
 
     it("lists only the caller's projects", async () => {
-      const res = await request(server()).get("/projects").set(auth(a.lead)).expect(200);
+      const res = await request(server())
+        .get("/projects")
+        .set(auth(a.lead))
+        .expect(200);
       expect(res.body.map((p: any) => p.id)).toEqual([a.projectId]);
     });
 
@@ -97,7 +110,10 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
         .set(auth(a.lead))
         .send({ email: a.dev.email, role: "LEAD" })
         .expect(404);
-      await request(server()).delete(`/projects/${b.projectId}`).set(auth(a.lead)).expect(404);
+      await request(server())
+        .delete(`/projects/${b.projectId}`)
+        .set(auth(a.lead))
+        .expect(404);
     });
 
     it("a Lead of A cannot edit a membership id belonging to B", async () => {
@@ -105,7 +121,9 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
         .get(`/projects/${b.projectId}/members`)
         .set(auth(b.lead))
         .expect(200);
-      const victim = members.body.find((m: any) => m.role === ProjectRole.DEVELOPER);
+      const victim = members.body.find(
+        (m: any) => m.role === ProjectRole.DEVELOPER,
+      );
       await request(server())
         .delete(`/projects/${a.projectId}/members/${victim.id}`)
         .set(auth(a.lead))
@@ -121,7 +139,10 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
 
     it("only the Lead can edit settings", async () => {
       const patch = (u: any) =>
-        request(server()).patch(`/projects/${team.projectId}`).set(auth(u)).send({ name: "Renamed" });
+        request(server())
+          .patch(`/projects/${team.projectId}`)
+          .set(auth(u))
+          .send({ name: "Renamed" });
       await patch(team.dev).expect(403);
       await patch(team.tester).expect(403);
       await patch(team.lead).expect(200);
@@ -148,7 +169,10 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
     });
 
     it("testers cannot see developer-only pages", async () => {
-      await request(server()).get(`/projects/${team.projectId}/overview`).set(auth(team.tester)).expect(403);
+      await request(server())
+        .get(`/projects/${team.projectId}/overview`)
+        .set(auth(team.tester))
+        .expect(403);
       await request(server())
         .get(`/projects/${team.projectId}/webhook-deliveries`)
         .set(auth(team.tester))
@@ -182,7 +206,10 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
         .send({ email: "ghost@example.test", role: "DEVELOPER" })
         .expect(404);
       // removed user loses access immediately
-      await request(server()).get(`/projects/${team.projectId}`).set(auth(extra)).expect(404);
+      await request(server())
+        .get(`/projects/${team.projectId}`)
+        .set(auth(extra))
+        .expect(404);
     });
 
     it("keeps at least one Lead", async () => {
@@ -208,9 +235,9 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
         .set(auth(team.lead))
         .expect(201);
       expect(rotated.body.widgetKey).not.toBe(team.widgetKey);
-      const old = await prisma.project.findFirst({
-        where: { apiKeyPrefix: team.widgetKey.slice(0, 14) },
-      });
+      const old = await database.manager
+        .getRepository(ProjectEntity)
+        .findOne({ where: { apiKeyPrefix: team.widgetKey.slice(0, 14) } });
       expect(old).toBeNull();
     });
 
@@ -246,15 +273,31 @@ describe("Projects, memberships and per-project authorization (e2e)", () => {
 
     it("deleting a project removes its data", async () => {
       const t = await createProjectWithTeam(app);
-      await request(server()).delete(`/projects/${t.projectId}`).set(auth(t.dev)).expect(403);
-      await request(server()).delete(`/projects/${t.projectId}`).set(auth(t.lead)).expect(200);
-      expect(await prisma.membership.count({ where: { projectId: t.projectId } })).toBe(0);
-      await request(server()).get(`/projects/${t.projectId}`).set(auth(t.lead)).expect(404);
+      await request(server())
+        .delete(`/projects/${t.projectId}`)
+        .set(auth(t.dev))
+        .expect(403);
+      await request(server())
+        .delete(`/projects/${t.projectId}`)
+        .set(auth(t.lead))
+        .expect(200);
+      expect(
+        await database.manager
+          .getRepository(MembershipEntity)
+          .countBy({ projectId: t.projectId }),
+      ).toBe(0);
+      await request(server())
+        .get(`/projects/${t.projectId}`)
+        .set(auth(t.lead))
+        .expect(404);
     });
   });
 
   it("treats a malformed project id as not found (guard runs before pipes)", async () => {
     const user = await registerUser(app);
-    await request(server()).get("/projects/not-a-uuid").set(auth(user)).expect(404);
+    await request(server())
+      .get("/projects/not-a-uuid")
+      .set(auth(user))
+      .expect(404);
   });
 });

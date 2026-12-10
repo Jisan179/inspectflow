@@ -1,12 +1,12 @@
 import { INestApplication } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
-import { ProjectRole } from "@prisma/client";
+import { ProjectRole } from "@/providers/database/entities";
 import request from "supertest";
 import sharp from "sharp";
 import { AppModule } from "@/app.module";
 import { configureApp } from "@/app.setup";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 
 export const WIDGET_ORIGIN = "https://staging.acme.test";
 
@@ -20,15 +20,17 @@ export async function createTestApp() {
   });
   configureApp(app);
   await app.init();
-  return { app, prisma: app.get(PrismaService) };
+  return { app, database: app.get(DatabaseService) };
 }
 
 /** Empties every table so each test file starts from a clean database. */
-export async function resetDb(prisma: PrismaService) {
-  const tables = await prisma.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  const names = tables.map((t) => `"${t.tablename}"`).join(", ");
-  await prisma.$executeRawUnsafe(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
+export async function resetDb(database: DatabaseService) {
+  const names = database.source.entityMetadatas
+    .map((table) => database.source.driver.escape(table.tableName))
+    .join(", ");
+  await database.manager.query(
+    "TRUNCATE " + names + " RESTART IDENTITY CASCADE",
+  );
 }
 
 export interface TestUser {
@@ -78,7 +80,13 @@ export async function createProjectWithTeam(app: INestApplication) {
       .send({ email: user.email, role })
       .expect(201);
   }
-  return { lead, dev, tester, projectId, widgetKey: created.body.widgetKey as string };
+  return {
+    lead,
+    dev,
+    tester,
+    projectId,
+    widgetKey: created.body.widgetKey as string,
+  };
 }
 
 /** A real, valid PNG for upload tests. */

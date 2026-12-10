@@ -6,7 +6,7 @@ import { AppController } from "@/app.controller";
 import { TimingInterceptor } from "@/common/interceptors/timing.interceptor";
 import { JwtGuard } from "@/common/guards/jwt.guard";
 import { RequestLoggerMiddleware } from "@/common/middleware/request-logger.middleware";
-import { PrismaModule } from "@/providers/database/prisma.module";
+import { DatabaseModule } from "@/providers/database/database.module";
 import { StorageModule } from "@/providers/storage/storage.module";
 import { AccessModule } from "@/modules/access/access.module";
 import { ProjectRolesGuard } from "@/modules/access/project-roles.guard";
@@ -19,6 +19,7 @@ import { ProjectsModule } from "@/modules/projects/projects.module";
 import { ReportsModule } from "@/modules/reports/reports.module";
 import { TicketsModule } from "@/modules/tickets/tickets.module";
 import { UsersModule } from "@/modules/users/users.module";
+import { QaModule } from "@/modules/qa/qa.module";
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { UsersModule } from "@/modules/users/users.module";
     ThrottlerModule.forRoot([
       { ttl: 60_000, limit: env.NODE_ENV === "test" ? 10_000 : 300 },
     ]),
-    PrismaModule,
+    DatabaseModule,
     StorageModule,
     AccessModule,
     ActivityModule,
@@ -38,6 +39,7 @@ import { UsersModule } from "@/modules/users/users.module";
     TicketsModule,
     ReportsModule,
     GithubModule,
+    QaModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,4 +1,4 @@
-import { ApprovalDecision } from "@prisma/client";
+import { ApprovalDecision } from "@/providers/database/entities";
 import {
   IsEnum,
   IsOptional,
@@ -18,11 +18,15 @@ export class CreateBuildDto {
   @IsString()
   @MinLength(1)
   @MaxLength(200)
-  @Matches(/^[A-Za-z0-9._\-/]+$/, { message: "branch contains invalid characters" })
+  @Matches(/^[A-Za-z0-9._\-/]+$/, {
+    message: "branch contains invalid characters",
+  })
   branch!: string;
 
   // full or abbreviated git commit SHA
-  @Matches(/^[0-9a-fA-F]{7,40}$/, { message: "commitSha must be 7-40 hex characters" })
+  @Matches(/^[0-9a-fA-F]{7,40}$/, {
+    message: "commitSha must be 7-40 hex characters",
+  })
   commitSha!: string;
 
   @IsOptional()
@@ -40,11 +44,15 @@ export class UpdateBuildDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  @Matches(/^[A-Za-z0-9._\-/]+$/, { message: "branch contains invalid characters" })
+  @Matches(/^[A-Za-z0-9._\-/]+$/, {
+    message: "branch contains invalid characters",
+  })
   branch?: string;
 
   @IsOptional()
-  @Matches(/^[0-9a-fA-F]{7,40}$/, { message: "commitSha must be 7-40 hex characters" })
+  @Matches(/^[0-9a-fA-F]{7,40}$/, {
+    message: "commitSha must be 7-40 hex characters",
+  })
   commitSha?: string;
 
   @IsOptional()

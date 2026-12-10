@@ -1,12 +1,19 @@
-import { execSync } from "child_process";
+import { createDataSource } from "../src/providers/database/data-source";
 
-/** Applies all migrations to the test database once before the suite runs. */
+/** Apply migrations only to the isolated test database. */
 export default async function globalSetup() {
   const url =
     process.env.TEST_DATABASE_URL ??
     "postgresql://inspectflow@127.0.0.1:5433/inspectflow_test";
-  execSync("npx prisma migrate deploy", {
-    stdio: "pipe",
-    env: { ...process.env, DATABASE_URL: url },
-  });
+  if (!new URL(url).pathname.endsWith("_test"))
+    throw new Error(
+      "TEST_DATABASE_URL must point to a database whose name ends in _test",
+    );
+  const source = createDataSource(url);
+  await source.initialize();
+  try {
+    await source.runMigrations();
+  } finally {
+    await source.destroy();
+  }
 }

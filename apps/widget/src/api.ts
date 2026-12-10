@@ -5,10 +5,13 @@ export interface WidgetConfig {
   projectName: string;
   maxScreenshotBytes: number;
   captures: string[];
+  appearance?: { label: string; color: string; position: "left" | "right"; requireExpected: boolean; requireSteps: boolean } | null;
 }
 
 export interface ReportPayload {
   description: string;
+  expected?: string;
+  steps?: string;
   severity: "LOW" | "MEDIUM" | "HIGH" | "BLOCKER";
   pageUrl: string;
   viewport: string;

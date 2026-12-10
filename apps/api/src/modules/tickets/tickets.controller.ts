@@ -10,7 +10,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { Membership } from "@prisma/client";
+import { Membership } from "@/providers/database/entities";
 import { CurrentMembership, CurrentUser } from "@/common/decorators";
 import { AuthUser } from "@/common/interfaces/auth-user.interface";
 import {

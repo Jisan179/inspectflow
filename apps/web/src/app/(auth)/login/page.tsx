@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Button, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -14,10 +14,10 @@ const schema = z.object({
 
 // Fictional demo accounts created by the seed script (see README).
 const DEMO = [
-  { label: "Project Lead", email: "lead@inspectflow.demo" },
-  { label: "Developer", email: "dev@inspectflow.demo" },
-  { label: "Tester", email: "tester@inspectflow.demo" },
-  { label: "Client", email: "client@inspectflow.demo" },
+  { key: "lead", label: "Project Lead", email: "lead@inspectflow.demo", note: "Settings, members, everything" },
+  { key: "dev", label: "Developer", email: "dev@inspectflow.demo", note: "Triage, fix, register builds" },
+  { key: "tester", label: "Tester", email: "tester@inspectflow.demo", note: "Report and verify fixes" },
+  { key: "client", label: "Client", email: "client@inspectflow.demo", note: "Review and approve builds" },
 ];
 const DEMO_PASSWORD = "Demo@12345";
 const showDemo = process.env.NEXT_PUBLIC_SHOW_DEMO !== "false";
@@ -30,10 +30,34 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState("");
+  const autoRan = useRef(false);
 
   useEffect(() => {
     if (user) router.replace("/app/projects");
   }, [user, router]);
+
+  async function signInAs(account: (typeof DEMO)[number]) {
+    setFormError(""); setErrors({}); setDemoBusy(account.key);
+    try {
+      await login(account.email, DEMO_PASSWORD);
+      router.replace("/app/projects");
+    } catch (err) {
+      setFormError((err as Error).message);
+      setDemoBusy("");
+    }
+  }
+
+  // /login?demo=lead signs in straight away, so a visitor reaches the demo in one click.
+  useEffect(() => {
+    if (!showDemo || autoRan.current) return;
+    const wanted = new URLSearchParams(window.location.search).get("demo");
+    const account = DEMO.find((d) => d.key === wanted);
+    if (!account) return;
+    autoRan.current = true;
+    void signInAs(account);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,34 +79,37 @@ export default function LoginPage() {
     }
   }
 
+  const signingDemo = DEMO.find((d) => d.key === demoBusy);
+
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Welcome back. Sign in to see your projects and tickets.</p>
+      <h1 className="text-3xl font-bold">Sign in</h1>
+      <p className="mt-1.5 text-sm text-muted">Pick up where you left off: your projects, tickets and builds.</p>
+      <p role="status" aria-live="polite" className={signingDemo ? "mt-4 rounded-lg bg-brandsoft px-3 py-2 text-sm font-medium" : "sr-only"}>{signingDemo ? `Signing you in as ${signingDemo.label}…` : ""}</p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
-        <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+        <Field label="Email" name="email" type="email" autoComplete="username" spellCheck={false} placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
         {formError && <p className="rounded-lg bg-dangersoft px-3 py-2 text-sm text-danger" role="alert">{formError}</p>}
-        <Button type="submit" variant="primary" className="w-full" loading={busy}>Sign in</Button>
+        <Button type="submit" variant="primary" className="w-full py-2.5" loading={busy} disabled={!!demoBusy}>Sign in</Button>
       </form>
       <p className="mt-4 text-center text-sm text-muted">
-        New here? <Link href="/register" className="font-medium text-brand hover:underline">Create an account</Link>
+        New to InspectFlow? <Link href="/register" className="font-semibold text-ink underline underline-offset-4 hover:no-underline">Create an account</Link>
       </p>
 
       {showDemo && (
-        <details className="mt-6 rounded-lg border border-line bg-surface2 p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Demo accounts</summary>
-          <p className="mt-2 text-muted">Fictional users for the demonstration project. Click one to fill the form.</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
+        <section aria-labelledby="demo-title" className="mt-8 border-t border-line pt-6">
+          <h2 id="demo-title" className="font-semibold">Or explore the demo</h2>
+          <p className="mt-1 text-sm text-muted">Fictional shop project. One click signs you in as that role.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {DEMO.map((d) => (
-              <button key={d.email} type="button" onClick={() => { setEmail(d.email); setPassword(DEMO_PASSWORD); setErrors({}); }}
-                className="rounded-md border border-line bg-surface px-2 py-1.5 text-left hover:border-brand">
-                <span className="block font-medium">{d.label}</span>
-                <span className="block truncate text-xs text-muted">{d.email}</span>
+              <button key={d.key} type="button" disabled={!!demoBusy || busy} onClick={() => void signInAs(d)}
+                className="rounded-xl border border-line bg-surface px-3 py-2.5 text-left transition-[border-color,transform] hover:border-ink active:translate-y-px disabled:opacity-60">
+                <span className="block text-sm font-semibold">{d.label}</span>
+                <span className="block text-xs text-muted">{d.note}</span>
               </button>
             ))}
           </div>
-        </details>
+        </section>
       )}
     </>
   );

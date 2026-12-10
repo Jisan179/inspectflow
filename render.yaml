@@ -12,7 +12,7 @@ services:
     region: singapore
     buildCommand: npm install -g pnpm@12.16.1 && pnpm install --frozen-lockfile && pnpm --filter @inspectflow/api build
     # Apply database migrations, then start. Migrations are idempotent.
-    startCommand: cd apps/api && npx prisma migrate deploy && if [ "$RUN_SEED" = "true" ]; then npx ts-node -r tsconfig-paths/register prisma/seed.ts; fi && node dist/main
+    startCommand: cd apps/api && pnpm migration:run && if [ "$RUN_SEED" = "true" ]; then pnpm seed; fi && node dist/main
     healthCheckPath: /health
     autoDeploy: true
     envVars:

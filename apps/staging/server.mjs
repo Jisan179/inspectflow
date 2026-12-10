@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(here, "dist");
 const ordersHandler = createRequire(import.meta.url)("./api/orders.js");
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const port = Number(process.env.PORT ?? 4000);
 
 createServer(async (req, res) => {
@@ -29,4 +29,4 @@ createServer(async (req, res) => {
     res.statusCode = 404;
     res.end("Not found");
   }
-}).listen(port, () => console.log(`Staging demo site: http://localhost:${port}`));
+}).listen(port, process.env.BIND_HOST ?? "0.0.0.0", () => console.log(`Staging demo site: http://localhost:${port}`));

@@ -14,7 +14,7 @@ const html = readFileSync(resolve(here, "src/index.html"), "utf8")
   .replaceAll("{{WIDGET_KEY}}", WIDGET_KEY)
   .replaceAll("{{API_URL}}", API_URL);
 writeFileSync(resolve(out, "index.html"), html);
-for (const f of ["app.js", "styles.css"]) copyFileSync(resolve(here, "src", f), resolve(out, f));
+for (const f of ["app.js", "styles.css", "qa-sample.html", "qa-sample-image.svg"]) copyFileSync(resolve(here, "src", f), resolve(out, f));
 
 const widget = resolve(here, "public/inspectflow-widget.js");
 if (!existsSync(widget)) {

@@ -1,4 +1,4 @@
-import { ProjectRole } from "@prisma/client";
+import { ProjectRole } from "@/providers/database/entities";
 import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,

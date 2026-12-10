@@ -45,6 +45,7 @@ export class WidgetUi {
   private layer: HTMLElement | null = null;
   private editor: AnnotationEditor | null = null;
   private config: WidgetConfig | null = null;
+  private configRequest: Promise<WidgetConfig> | null = null;
   private busy = false;
 
   constructor(private readonly o: UiOptions) {
@@ -66,6 +67,27 @@ export class WidgetUi {
     );
     this.root.append(this.launcher);
     document.body.append(this.host);
+    void this.loadConfig().catch(() => { /* Retry when the user opens the widget. */ });
+  }
+
+  private loadConfig() {
+    this.configRequest ??= this.o.api.getConfig().then((config) => {
+      this.config = config;
+      const appearance = config.appearance;
+      if (appearance) {
+        this.launcher.classList.remove("left", "right");
+        this.launcher.classList.add(appearance.position);
+        this.launcher.style.setProperty("--if-launcher", appearance.color);
+        const light = [1, 3, 5].map((index) => parseInt(appearance.color.slice(index, index + 2), 16) / 255)
+          .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+        const luminance = light[0] * .2126 + light[1] * .7152 + light[2] * .0722;
+        this.launcher.style.color = luminance > .179 ? "#141a27" : "#ffffff";
+        this.launcher.lastChild?.replaceWith(document.createTextNode(appearance.label));
+        this.launcher.setAttribute("aria-label", appearance.label);
+      }
+      return config;
+    }).finally(() => { this.configRequest = null; });
+    return this.configRequest;
   }
 
   /** Opens the report flow (also reachable as window.InspectFlow.open()). */
@@ -73,7 +95,7 @@ export class WidgetUi {
     if (this.busy || this.layer) return;
     this.busy = true;
     try {
-      this.config ??= await this.o.api.getConfig();
+      this.config ??= await this.loadConfig();
       const token = this.token();
       if (!token) {
         this.showLogin();
@@ -217,6 +239,8 @@ export class WidgetUi {
     };
 
     const description = el("textarea", { id: "if-desc", rows: "5", maxlength: "5000", placeholder: "What went wrong? What did you expect?", required: true });
+    const expected = el("textarea", { id: "if-expected", rows: "2", maxlength: "1000", required: this.config?.appearance?.requireExpected ?? false });
+    const steps = el("textarea", { id: "if-steps", rows: "2", maxlength: "1000", required: this.config?.appearance?.requireSteps ?? false });
     const severity = el(
       "select",
       { id: "if-sev" },
@@ -256,6 +280,8 @@ export class WidgetUi {
             const size = this.editor.imageSize;
             const payload: ReportPayload = {
               description: description.value.trim(),
+              expected: expected.value.trim(),
+              steps: steps.value.trim(),
               severity: severity.value as ReportPayload["severity"],
               pageUrl: location.href,
               viewport: `${window.innerWidth}x${window.innerHeight}`,
@@ -283,6 +309,10 @@ export class WidgetUi {
       },
       el("label", { for: "if-desc" }, "Describe the problem"),
       description,
+      el("label", { for: "if-expected" }, expected.required ? "Expected behaviour (required)" : "Expected behaviour (optional)"),
+      expected,
+      el("label", { for: "if-steps" }, steps.required ? "Steps to reproduce (required)" : "Steps to reproduce (optional)"),
+      steps,
       el("label", { for: "if-sev" }, "How serious is it?"),
       severity,
       info,

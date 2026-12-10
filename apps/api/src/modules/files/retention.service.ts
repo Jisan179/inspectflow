@@ -1,6 +1,8 @@
+import { In, LessThan } from "typeorm";
+import { ArtifactEntity } from "@/providers/database/entities";
 import { Injectable, Logger } from "@nestjs/common";
-import { TicketStatus } from "@prisma/client";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { TicketStatus } from "@/providers/database/entities";
+import { DatabaseService } from "@/providers/database/database.service";
 import { StorageService } from "@/providers/storage/storage.service";
 
 /**
@@ -16,24 +18,33 @@ export class RetentionService {
   private readonly logger = new Logger(RetentionService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly database: DatabaseService,
     private readonly storage: StorageService,
   ) {}
 
   async purgeVerifiedScreenshots(days: number, now = new Date()) {
     if (!(days > 0)) return { deleted: 0 };
     const cutoff = new Date(now.getTime() - days * 86_400_000);
-    const stale = await this.prisma.artifact.findMany({
-      where: { ticket: { status: TicketStatus.VERIFIED, updatedAt: { lt: cutoff } } },
-      select: { id: true, storageKey: true },
-    });
+    const stale = await this.database.manager
+      .getRepository(ArtifactEntity)
+      .find({
+        where: {
+          ticket: {
+            status: TicketStatus.VERIFIED,
+            updatedAt: LessThan(cutoff),
+          },
+        },
+        select: { id: true, storageKey: true },
+      });
     for (const artifact of stale) {
       await this.storage.delete(artifact.storageKey);
     }
-    await this.prisma.artifact.deleteMany({
-      where: { id: { in: stale.map((a) => a.id) } },
-    });
-    this.logger.log(`Retention removed ${stale.length} screenshot(s) older than ${days} days`);
+    await this.database.manager
+      .getRepository(ArtifactEntity)
+      .delete({ id: In(stale.map((a) => a.id)) });
+    this.logger.log(
+      `Retention removed ${stale.length} screenshot(s) older than ${days} days`,
+    );
     return { deleted: stale.length };
   }
 }

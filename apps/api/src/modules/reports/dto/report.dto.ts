@@ -1,4 +1,4 @@
-import { TicketSeverity } from "@prisma/client";
+import { TicketSeverity } from "@/providers/database/entities";
 import {
   IsEnum,
   IsOptional,
@@ -20,6 +20,16 @@ export class ReportPayloadDto {
   @MinLength(1, { message: "description is required" })
   @MaxLength(5000)
   description!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  expected?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  steps?: string;
 
   @IsEnum(TicketSeverity)
   severity!: TicketSeverity;

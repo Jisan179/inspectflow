@@ -8,9 +8,11 @@ dotenv.config();
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(5001),
+  BIND_HOST: z.string().default("0.0.0.0"),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
   CORS_ORIGINS: z.string().default("http://localhost:3000"),
   PUBLIC_API_URL: z.string().default("http://localhost:5001"),
+  QA_SCAN_ORIGIN: z.url().default("http://localhost:4000"),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(16),
   JWT_REFRESH_SECRET: z.string().min(16),

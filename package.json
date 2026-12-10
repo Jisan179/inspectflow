@@ -8,7 +8,7 @@
     "dev:web": "pnpm --filter @inspectflow/web dev",
     "dev:staging": "pnpm --filter @inspectflow/staging dev",
     "build:widget": "pnpm --filter @inspectflow/widget build",
-    "build": "pnpm -r build",
+    "build": "pnpm -r --workspace-concurrency=1 build",
     "test": "pnpm --filter @inspectflow/api test",
     "lint": "pnpm -r lint",
     "format": "prettier --write \"apps/*/src/**/*.{ts,tsx}\""

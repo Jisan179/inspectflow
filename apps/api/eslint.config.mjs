@@ -3,7 +3,7 @@ import tsPlugin from "@typescript-eslint/eslint-plugin";
 import prettier from "eslint-config-prettier";
 
 export default [
-  { ignores: ["dist/**", "node_modules/**", "prisma/migrations/**"] },
+  { ignores: ["dist/**", "node_modules/**"] },
   {
     files: ["**/*.ts"],
     languageOptions: { parser: tsParser, parserOptions: { sourceType: "module" } },

@@ -1,5 +1,5 @@
 import { SetMetadata } from "@nestjs/common";
-import { ProjectRole } from "@prisma/client";
+import { ProjectRole } from "@/providers/database/entities";
 
 export const PROJECT_ROLES_KEY = "projectRoles";
 /**

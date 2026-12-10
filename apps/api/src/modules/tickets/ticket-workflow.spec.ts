@@ -1,5 +1,13 @@
-import { ProjectRole, TicketSeverity, TicketStatus } from "@prisma/client";
-import { allowedTransitions, canTransition, isBlocking } from "./ticket-workflow";
+import {
+  ProjectRole,
+  TicketSeverity,
+  TicketStatus,
+} from "@/providers/database/entities";
+import {
+  allowedTransitions,
+  canTransition,
+  isBlocking,
+} from "./ticket-workflow";
 
 const { OPEN, IN_PROGRESS, RESOLVED, VERIFIED } = TicketStatus;
 const { DEVELOPER, LEAD, TESTER_CLIENT } = ProjectRole;
@@ -42,14 +50,24 @@ describe("ticket workflow", () => {
 
   describe("blocking tickets", () => {
     it("High and Blocker block until verified", () => {
-      expect(isBlocking({ severity: TicketSeverity.HIGH, status: OPEN })).toBe(true);
-      expect(isBlocking({ severity: TicketSeverity.BLOCKER, status: RESOLVED })).toBe(true);
-      expect(isBlocking({ severity: TicketSeverity.HIGH, status: VERIFIED })).toBe(false);
+      expect(isBlocking({ severity: TicketSeverity.HIGH, status: OPEN })).toBe(
+        true,
+      );
+      expect(
+        isBlocking({ severity: TicketSeverity.BLOCKER, status: RESOLVED }),
+      ).toBe(true);
+      expect(
+        isBlocking({ severity: TicketSeverity.HIGH, status: VERIFIED }),
+      ).toBe(false);
     });
 
     it("Low and Medium never block", () => {
-      expect(isBlocking({ severity: TicketSeverity.LOW, status: OPEN })).toBe(false);
-      expect(isBlocking({ severity: TicketSeverity.MEDIUM, status: OPEN })).toBe(false);
+      expect(isBlocking({ severity: TicketSeverity.LOW, status: OPEN })).toBe(
+        false,
+      );
+      expect(
+        isBlocking({ severity: TicketSeverity.MEDIUM, status: OPEN }),
+      ).toBe(false);
     });
   });
 });

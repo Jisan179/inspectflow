@@ -2,12 +2,12 @@ import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { Public } from "@/common/decorators";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 
 @ApiTags("Health")
 @Controller()
 export class AppController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   /** Used by Render and uptime pingers; checks the database connection too. */
   @Public()
@@ -15,7 +15,7 @@ export class AppController {
   @Get("health")
   async health() {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.database.manager.query("SELECT 1");
     } catch {
       throw new ServiceUnavailableException("Database unavailable");
     }

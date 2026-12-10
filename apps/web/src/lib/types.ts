@@ -52,6 +52,8 @@ export interface TicketListItem {
   number: number;
   title: string;
   severity: Severity;
+  priority: TicketPriority;
+  duplicateOfId?: string | null;
   status: TicketStatus;
   createdAt: string;
   reporter: { id: string; name: string };
@@ -59,6 +61,9 @@ export interface TicketListItem {
   build: { id: string; name: string; branch: string } | null;
   _count: { comments: number };
 }
+
+export const PRIORITY_LABEL = { LOW: "Low", NORMAL: "Normal", HIGH: "High", URGENT: "Urgent" } as const;
+export type TicketPriority = keyof typeof PRIORITY_LABEL;
 
 export interface Paged<T> {
   items: T[];

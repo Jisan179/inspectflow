@@ -1,6 +1,6 @@
 # Architecture
 
-InspectFlow is a three-tier web application (proposal section 12). The dashboard and the embeddable widget both talk to one NestJS REST API, which reads and writes PostgreSQL and a private S3-compatible bucket. GitHub calls the API through a signed webhook.
+InspectFlow is a three-tier web application (proposal section 12). The dashboard calls a same-origin Next.js gateway and the embeddable widget talks directly to the NestJS REST API, which reads and writes PostgreSQL and a private S3-compatible bucket. GitHub calls the API through a signed webhook.
 
 ## System diagram
 
@@ -16,10 +16,12 @@ flowchart LR
   subgraph Server
     API[NestJS API<br/>Passport JWT, guards,<br/>validation, Swagger]
   end
-  DB[(PostgreSQL<br/>Prisma)]
+  DB[(PostgreSQL<br/>TypeORM)]
+  G[Next.js gateway<br/>session cookies]
   S3[(Private S3 bucket<br/>screenshots)]
 
-  D -- "HTTPS, Bearer JWT" --> API
+  D -- "HTTPS, HttpOnly cookies" --> G
+  G -- "Bearer JWT" --> API
   W -- "HTTPS, project key + origin check<br/>+ widget token" --> API
   GH -- "webhook, HMAC-SHA256" --> API
   API --> DB
@@ -62,7 +64,7 @@ sequenceDiagram
 
 ## Entity relationship diagram
 
-Matches [apps/api/prisma/schema.prisma](../apps/api/prisma/schema.prisma). `RefreshToken` and `ActivityLog` are supporting tables not listed in the proposal.
+Matches [TypeORM entities](../apps/api/src/providers/database/entities.ts). `RefreshToken` and `ActivityLog` are supporting tables not listed in the proposal.
 
 ```mermaid
 erDiagram
@@ -144,9 +146,9 @@ request
   -> ProjectRolesGuard   (global; any route with :projectId needs membership, @ProjectRoles narrows it)
   -> ThrottlerGuard      (rate limits; stricter on login and widget routes)
   -> ValidationPipe      (whitelist + forbidNonWhitelisted, class-validator DTOs)
-  -> controller -> service -> Prisma / storage
+  -> controller -> service -> TypeORM / storage
   -> TimingInterceptor   (X-Response-Time)
-  -> AllExceptionsFilter (one error shape, no stack traces, Prisma errors mapped to 404/409)
+  -> AllExceptionsFilter (one error shape, no stack traces, database errors mapped to 404/409)
 ```
 
 ## Folder structure
@@ -155,12 +157,12 @@ request
 inspectflow/
   apps/
     api/                          NestJS backend
-      prisma/                     schema.prisma, migrations/, seed.ts
+      src/providers/database/     entities and migrations
       src/
         main.ts, app.module.ts, app.setup.ts, app.controller.ts (health)
         config/                   Zod-validated environment
         common/                   decorators, guards, filters, interceptors, middleware, utils
-        providers/                database (Prisma), storage (local + S3)
+        providers/                database (TypeORM), storage (local + S3)
         modules/
           auth/ users/            registration, login, refresh, profile
           access/                 ProjectAccessService + ProjectRolesGuard (permissions)

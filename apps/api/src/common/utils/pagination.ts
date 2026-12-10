@@ -3,7 +3,7 @@ export interface PageQuery {
   limit?: number;
 }
 
-/** Converts page and limit into Prisma skip/take with safe bounds. */
+/** Converts page and limit into TypeORM skip/take with safe bounds. */
 export function toPaging({ page = 1, limit = 20 }: PageQuery) {
   const safeLimit = Math.min(Math.max(limit, 1), 100);
   const safePage = Math.max(page, 1);

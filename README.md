@@ -2,11 +2,11 @@
 
 **Visual Staging QA, Bug Annotation and PR Sign-Off Hub.** A tester clicks *Report issue* on a staging website, draws on a screenshot, and a developer receives a ticket with the page URL, browser, screen size, console errors and failed network requests already attached. Tickets link to Git branches, resolve themselves when the pull request merges on GitHub, and the client finally approves a specific build commit.
 
-This is a university software engineering project (CSC4161). The design follows `InspectFlow_Project_Proposal.docx`; the course constraints come from the *Project Guide*. Marker.io was studied only for product and UX inspiration. All code, branding and artwork are original.
+This is a university software engineering project (CSC4161). The course proposal is [docs/InspectFlow_CSC4161_Proposal.pdf](docs/InspectFlow_CSC4161_Proposal.pdf). This checkout aligns the app with the CSC4161 template and Final Section B authentication examples. Marker.io was studied only for product and UX inspiration. All code, branding and artwork are original.
 
 | Part | Folder | Technology |
 | --- | --- | --- |
-| REST API | [apps/api](apps/api) | NestJS 11, Prisma, PostgreSQL, Passport JWT, class-validator, Swagger, Throttler, Sharp |
+| REST API | [apps/api](apps/api) | NestJS 11, TypeORM, PostgreSQL, Passport JWT, class-validator, Swagger, Throttler, Sharp |
 | Dashboard | [apps/web](apps/web) | Next.js 15, React 19, TypeScript, Tailwind CSS 4, SWR, Zod |
 | Embeddable widget | [apps/widget](apps/widget) | TypeScript, html2canvas, Konva, esbuild |
 | Demo staging site | [apps/staging](apps/staging) | Plain HTML/JS with deliberate test defects and the widget embedded |
@@ -20,7 +20,7 @@ This is a university software engineering project (CSC4161). The design follows 
 | Understand how it fits together, ER diagram | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Explain each module in the defense | [docs/CORE_MODULES.md](docs/CORE_MODULES.md), [docs/DEFENSE_QA.md](docs/DEFENSE_QA.md) |
 | Show the supervisor the product | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
-| Check requirements are met | [docs/COMPLIANCE.md](docs/COMPLIANCE.md) |
+| Check course requirements and deferred items | [docs/COMPLIANCE.md](docs/COMPLIANCE.md) |
 | See what was really tested | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
 | Honest list of gaps | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) |
 | Put it online for free | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
@@ -32,7 +32,7 @@ This is a university software engineering project (CSC4161). The design follows 
 - Node.js 22 or newer (`.nvmrc` says 22)
 - pnpm 12 (`npm install -g pnpm`)
 - PostgreSQL 15 or newer (a local install, or `docker compose up -d` using [docker-compose.yml](docker-compose.yml))
-- VS Code (recommended extensions: ESLint, Prettier, Prisma)
+- VS Code (recommended extensions: ESLint and Prettier)
 
 ## Quick start (local)
 
@@ -56,6 +56,8 @@ pnpm --filter @inspectflow/api seed
 pnpm build:widget
 ```
 
+This local checkout uses TypeORM. The initial migration creates the tables for an empty database or adopts the matching schema from this GitHub version. Back up an existing database before migrating it. Use a separate database if the older single-directory InspectFlow app is also installed, since that app has a different schema. The seed resets the sample project, so run it only against a demo database.
+
 Open three terminals in VS Code (Terminal, Split) and run one command in each:
 
 ```bash
@@ -73,6 +75,10 @@ Sign in at http://localhost:3000/login. The *Demo accounts* box fills the form f
 | Tester / Client | tester@inspectflow.demo | `Demo@12345` |
 | Tester / Client | client@inspectflow.demo | `Demo@12345` |
 
+### Dashboard session
+
+Next.js forwards dashboard requests to NestJS through its same-origin route handler. Login and register set two HttpOnly, SameSite cookies with API-issued expirations. HTTPS enables the Secure flag. The protected dashboard checks for a session in middleware, and NestJS validates the JWT and project roles for each request. Sign out revokes the refresh token, clears both cookies and returns to the public home page. Direct API tools and the staging widget still use Bearer authentication.
+
 These accounts are fictional and exist only after running the seed. **Never run the seed against a database that holds real data**, and change or remove these users on any public deployment you keep (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ### Database note for this machine
@@ -84,6 +90,14 @@ powershell -File scripts/local-db.ps1 start
 ```
 
 If you prefer your own PostgreSQL, create a database and put its URL into `DATABASE_URL`.
+
+## QA workspace
+
+The workspace sidebar groups project work, QA, and setup. Project Overview shows the current build, verification blockers, and next actions. Tickets includes a selectable evidence preview. Ticket Detail puts the annotated screenshot next to the allowed status actions, with tabs for discussion, technical evidence, and activity.
+
+Open a project and select **QA workspace** for QA Playbooks, Test Runs, Routing Rules, QA Analytics, Site Quality Checks, and Widget Studio. Routing Rules let Leads set assignment and priority for new tickets by source and severity. QA Playbooks store reusable checklists that become independent case records when a test run is created. Use **Tickets** for filtering, assignment, prioritization, or linking duplicate reports. Use **Next actions** on the project overview to find reports ready for retest or builds waiting for review. The notification bell is available in the dashboard header.
+
+Run `pnpm --filter @inspectflow/api migration:run` when updating an existing database. For Site Quality Checks, set `QA_SCAN_ORIGIN` on the API to the staging origin you operate and use that same origin in the project's staging URL. The default local origin is `http://localhost:4000`. Check `/qa-sample.html` on the demo staging site for an example with a missing title, missing image alt text, and a broken internal link.
 
 ## Environment variables (API)
 
@@ -97,6 +111,7 @@ All variables are validated at start-up with Zod ([apps/api/src/config/app.confi
 | `PORT` | HTTP port | `5001` |
 | `CORS_ORIGINS` | Dashboard origins allowed to call the API (comma separated) | `http://localhost:3000` |
 | `PUBLIC_API_URL` | Public URL of the API (used in signed file links and webhook URL) | `http://localhost:5001` |
+| `QA_SCAN_ORIGIN` | Operator-configured staging origin for manual Site Quality Checks | `http://localhost:4000` |
 | `FRONTEND_URL` | Dashboard URL | `http://localhost:3000` |
 | `STORAGE_DRIVER` | `local` (disk, development) or `s3` | `local` |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | S3-compatible bucket settings | see template |
@@ -115,7 +130,7 @@ Staging site: `WIDGET_KEY`, `API_URL` at build time (see [apps/staging/.env.exam
 | Run widget tests | `pnpm --filter @inspectflow/widget test` |
 | Type-check and lint everything | `pnpm lint` |
 | Production builds | `pnpm build` |
-| New migration after editing `schema.prisma` | `pnpm --filter @inspectflow/api migration:dev` |
+| Database entities and versioned migrations | `apps/api/src/providers/database/` |
 | Apply migrations (CI and production) | `pnpm --filter @inspectflow/api migration:run` |
 | Reset demo data | `pnpm --filter @inspectflow/api seed` |
 | Run the scripted demo workflow | `node scripts/demo-flow.mjs` |

@@ -1,16 +1,17 @@
+import { UserEntity } from "@/providers/database/entities";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 import { auth, createTestApp, registerUser, resetDb } from "./helpers";
 
 describe("Authentication (e2e)", () => {
   let app: INestApplication;
-  let prisma: PrismaService;
+  let database: DatabaseService;
   const server = () => app.getHttpServer();
 
   beforeAll(async () => {
-    ({ app, prisma } = await createTestApp());
-    await resetDb(prisma);
+    ({ app, database } = await createTestApp());
+    await resetDb(database);
   });
   afterAll(() => app.close());
 
@@ -24,7 +25,9 @@ describe("Authentication (e2e)", () => {
     expect(res.body.user.email).toBe("ada@example.test"); // normalised
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|\$2[aby]\$/);
 
-    const row = await prisma.user.findUniqueOrThrow({ where: { email: "ada@example.test" } });
+    const row = await database.manager
+      .getRepository(UserEntity)
+      .findOneOrFail({ where: { email: "ada@example.test" } });
     expect(row.passwordHash).toMatch(/^\$2[aby]\$/); // bcrypt
     expect(row.passwordHash).not.toContain("Password123");
   });
@@ -32,7 +35,11 @@ describe("Authentication (e2e)", () => {
   it("rejects a duplicate email with 409", async () => {
     await request(server())
       .post("/auth/register")
-      .send({ name: "Ada Two", email: "ada@example.test", password: "Password123" })
+      .send({
+        name: "Ada Two",
+        email: "ada@example.test",
+        password: "Password123",
+      })
       .expect(409);
   });
 
@@ -51,7 +58,12 @@ describe("Authentication (e2e)", () => {
   it("rejects unknown fields (whitelist)", async () => {
     await request(server())
       .post("/auth/register")
-      .send({ name: "Eve", email: "eve@example.test", password: "Password123", isAdmin: true })
+      .send({
+        name: "Eve",
+        email: "eve@example.test",
+        password: "Password123",
+        isAdmin: true,
+      })
       .expect(400);
   });
 
@@ -78,19 +90,28 @@ describe("Authentication (e2e)", () => {
   it("protects routes: 401 without token, with garbage token", async () => {
     await request(server()).get("/auth/me").expect(401);
     await request(server()).get("/projects").expect(401);
-    await request(server()).get("/projects").set("Authorization", "Bearer garbage").expect(401);
+    await request(server())
+      .get("/projects")
+      .set("Authorization", "Bearer garbage")
+      .expect(401);
   });
 
   it("returns the current user with a valid token", async () => {
     const user = await registerUser(app, "Grace");
-    const res = await request(server()).get("/auth/me").set(auth(user)).expect(200);
+    const res = await request(server())
+      .get("/auth/me")
+      .set(auth(user))
+      .expect(200);
     expect(res.body.email).toBe(user.email);
   });
 
   it("rejects an expired or tampered token", async () => {
     const user = await registerUser(app);
     const tampered = user.token.slice(0, -3) + "abc";
-    await request(server()).get("/auth/me").set("Authorization", `Bearer ${tampered}`).expect(401);
+    await request(server())
+      .get("/auth/me")
+      .set("Authorization", `Bearer ${tampered}`)
+      .expect(401);
   });
 
   it("rotates refresh tokens: old token stops working", async () => {
@@ -106,7 +127,25 @@ describe("Authentication (e2e)", () => {
       .expect(200);
     expect(refreshed.body.refreshToken).not.toBe(first);
 
-    await request(server()).post("/auth/refresh").send({ refreshToken: first }).expect(401);
+    await request(server())
+      .post("/auth/refresh")
+      .send({ refreshToken: first })
+      .expect(401);
+  });
+
+  it("allows only one concurrent refresh for an active token", async () => {
+    const login = await request(server())
+      .post("/auth/login")
+      .send({ email: "ada@example.test", password: "Password123" })
+      .expect(200);
+    const uses = await Promise.all(
+      [1, 2].map(() =>
+        request(server())
+          .post("/auth/refresh")
+          .send({ refreshToken: login.body.refreshToken }),
+      ),
+    );
+    expect(uses.map((use) => use.status).sort()).toEqual([200, 401]);
   });
 
   it("logout revokes the refresh token", async () => {
@@ -126,7 +165,11 @@ describe("Authentication (e2e)", () => {
 
   it("updates the profile and requires the current password to change it", async () => {
     const user = await registerUser(app, "Old Name");
-    await request(server()).patch("/users/me").set(auth(user)).send({ name: "New Name" }).expect(200);
+    await request(server())
+      .patch("/users/me")
+      .set(auth(user))
+      .send({ name: "New Name" })
+      .expect(200);
     await request(server())
       .patch("/users/me")
       .set(auth(user))

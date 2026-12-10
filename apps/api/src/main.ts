@@ -26,7 +26,7 @@ async function bootstrap() {
   SwaggerModule.setup("api/docs", app, SwaggerModule.createDocument(app, swagger));
 
   app.enableShutdownHooks();
-  await app.listen(env.PORT, "0.0.0.0");
+  await app.listen(env.PORT, env.BIND_HOST);
   console.log(`InspectFlow API listening on port ${env.PORT} (${env.NODE_ENV})`);
 }
 

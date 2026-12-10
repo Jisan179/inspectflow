@@ -1,4 +1,4 @@
-import { TicketSeverity, TicketStatus } from "@prisma/client";
+import { TicketPriority, TicketSeverity, TicketStatus } from "@/providers/database/entities";
 import { Type } from "class-transformer";
 import {
   IsEnum,
@@ -77,7 +77,9 @@ export class LinkGitDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  @Matches(/^[A-Za-z0-9._\-/]+$/, { message: "branch contains invalid characters" })
+  @Matches(/^[A-Za-z0-9._\-/]+$/, {
+    message: "branch contains invalid characters",
+  })
   branch?: string;
 
   @IsOptional()
@@ -101,6 +103,14 @@ export class CommentDto {
 }
 
 export class ListTicketsDto {
+  @IsOptional()
+  @IsEnum(TicketPriority)
+  priority?: TicketPriority;
+
+  @IsOptional()
+  @IsIn(["true"])
+  duplicates?: "true";
+
   @IsOptional()
   @IsEnum(TicketStatus)
   status?: TicketStatus;

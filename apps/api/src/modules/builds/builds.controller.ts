@@ -11,7 +11,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { Membership, ProjectRole } from "@prisma/client";
+import { Membership, ProjectRole } from "@/providers/database/entities";
 import {
   CurrentMembership,
   CurrentUser,

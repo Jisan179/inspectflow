@@ -1,21 +1,26 @@
+import { MembershipEntity } from "@/providers/database/entities";
 import {
   BadRequestException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { AnnotationType, Prisma, Project } from "@prisma/client";
+import { AnnotationType, Project } from "@/providers/database/entities";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { randomUUID } from "crypto";
 import { env } from "@/config";
 import { sanitizeEvents, sanitizeUrl, truncate } from "@/common/utils/sanitize";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 import { StorageService } from "@/providers/storage/storage.service";
 import { AuthService } from "@/modules/auth/auth.service";
-import { ImageService, MAX_SCREENSHOT_BYTES } from "@/modules/files/image.service";
+import {
+  ImageService,
+  MAX_SCREENSHOT_BYTES,
+} from "@/modules/files/image.service";
 import { TicketsService } from "@/modules/tickets/tickets.service";
 import { ReportPayloadDto, WidgetLoginDto } from "./dto/report.dto";
+import { readWidgetSettings } from "@/modules/qa/widget-settings";
 
 const MAX_ANNOTATIONS = 50;
 const MAX_SHAPE_BYTES = 4000;
@@ -23,7 +28,7 @@ const MAX_SHAPE_BYTES = 4000;
 @Injectable()
 export class ReportsService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly database: DatabaseService,
     private readonly auth: AuthService,
     private readonly jwt: JwtService,
     private readonly images: ImageService,
@@ -31,9 +36,10 @@ export class ReportsService {
     private readonly tickets: TicketsService,
   ) {}
 
-  config(project: Project) {
+  async config(project: Project) {
     return {
       projectName: project.name,
+      appearance: await readWidgetSettings(this.database.manager, project.id),
       maxScreenshotBytes: MAX_SCREENSHOT_BYTES,
       // Shown to the tester before they send anything.
       captures: [
@@ -54,9 +60,9 @@ export class ReportsService {
       dto.email.trim().toLowerCase(),
       dto.password,
     );
-    const membership = await this.prisma.membership.findUnique({
-      where: { userId_projectId: { userId: user.id, projectId: project.id } },
-    });
+    const membership = await this.database.manager
+      .getRepository(MembershipEntity)
+      .findOne({ where: { ...{ userId: user.id, projectId: project.id } } });
     if (!membership) {
       throw new UnauthorizedException("You are not a member of this project");
     }
@@ -79,7 +85,17 @@ export class ReportsService {
     file: { buffer: Buffer; mimetype: string } | undefined,
   ) {
     const payload = await this.parsePayload(rawPayload);
-    const image = await this.images.validateAndProcess(file?.buffer, file?.mimetype);
+    const settings = await readWidgetSettings(this.database.manager, project.id);
+    const description = payload.dto.description.trim();
+    const expected = payload.dto.expected?.trim();
+    const steps = payload.dto.steps?.trim();
+    if (!description) throw new BadRequestException("Description is required");
+    if (settings?.requireExpected && !expected) throw new BadRequestException("Expected behaviour is required");
+    if (settings?.requireSteps && !steps) throw new BadRequestException("Steps to reproduce are required");
+    const image = await this.images.validateAndProcess(
+      file?.buffer,
+      file?.mimetype,
+    );
 
     const storageKey = `tickets/${project.id}/${randomUUID()}.png`;
     await this.storage.put(storageKey, image.buffer, image.mimeType);
@@ -87,9 +103,12 @@ export class ReportsService {
     try {
       const ticket = await this.tickets.create({
         projectId: project.id,
+        source: "WIDGET",
         reporterId: userId,
-        title: payload.dto.title?.trim() || truncate(payload.dto.description.trim(), 80),
-        description: payload.dto.description,
+        title:
+          payload.dto.title?.trim() ||
+          truncate(payload.dto.description.trim(), 80),
+        description: [description, expected && "Expected behaviour\n" + expected, steps && "Steps to reproduce\n" + steps].filter(Boolean).join("\n\n"),
         severity: payload.dto.severity,
         buildId: payload.dto.buildId,
         pageUrl: sanitizeUrl(payload.dto.pageUrl, 2000),
@@ -129,18 +148,26 @@ export class ReportsService {
         errors.flatMap((e) => Object.values(e.constraints ?? {})),
       );
     }
-    return { dto, events: json.events, annotations: this.parseAnnotations(json.annotations) };
+    return {
+      dto,
+      events: json.events,
+      annotations: this.parseAnnotations(json.annotations),
+    };
   }
 
   private parseAnnotations(list: unknown) {
     if (list === undefined) return [];
     if (!Array.isArray(list) || list.length > MAX_ANNOTATIONS) {
-      throw new BadRequestException(`annotations must be an array of at most ${MAX_ANNOTATIONS}`);
+      throw new BadRequestException(
+        `annotations must be an array of at most ${MAX_ANNOTATIONS}`,
+      );
     }
     return list.map((item: any) => {
       const type = item?.type as AnnotationType;
       if (!Object.values(AnnotationType).includes(type)) {
-        throw new BadRequestException("annotation type must be ARROW, BOX or BLUR");
+        throw new BadRequestException(
+          "annotation type must be ARROW, BOX or BLUR",
+        );
       }
       const shape = item?.shapeJson;
       if (
@@ -150,7 +177,7 @@ export class ReportsService {
       ) {
         throw new BadRequestException("annotation shapeJson is invalid");
       }
-      return { type, shapeJson: shape as Prisma.InputJsonValue };
+      return { type, shapeJson: shape as unknown };
     });
   }
 }

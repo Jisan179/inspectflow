@@ -1,5 +1,15 @@
 # Test execution report
 
+## Local Section B release verification
+
+- TypeORM migration ran on a fresh PostgreSQL database. A separate test adopted the previous schema and preserved a legacy record.
+- 163 API tests and 21 widget tests passed. The API suite includes rollback, concurrent refresh, access rules, pagination, uploads and signed webhook event processing.
+- The API and Next.js production builds and the staging/widget build succeeded.
+- Local Chrome opened all 12 pages. Cookie checks covered protected-route redirects, cross-origin form rejection, HttpOnly issuance, rotation, logout revocation and return to the public homepage.
+- Uses isolated local demo data. Earlier deployment evidence below belongs to the previous hosted version.
+
+## Earlier test run
+
 Results below were produced on 14 November 2026 on the development machine (Windows 11, Node 26 alpha, PostgreSQL 17.11). Nothing in this file is estimated: counts come from Jest's JSON output and from commands run in this session.
 
 ## Summary

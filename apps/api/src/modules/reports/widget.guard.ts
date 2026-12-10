@@ -1,3 +1,5 @@
+import { selectColumns } from "@/providers/database/queries";
+import { MembershipEntity, ProjectEntity } from "@/providers/database/entities";
 import {
   CanActivate,
   ExecutionContext,
@@ -10,7 +12,7 @@ import { JwtService } from "@nestjs/jwt";
 import { SetMetadata } from "@nestjs/common";
 import { env } from "@/config";
 import { safeEqual, sha256 } from "@/common/utils/crypto";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { DatabaseService } from "@/providers/database/database.service";
 
 export const WIDGET_NO_JWT = "widgetNoJwt";
 /** Route needs only the project key and a valid origin (e.g. widget login). */
@@ -29,7 +31,7 @@ export const WidgetKeyOnly = () => SetMetadata(WIDGET_NO_JWT, true);
 @Injectable()
 export class WidgetGuard implements CanActivate {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly database: DatabaseService,
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
   ) {}
@@ -37,20 +39,26 @@ export class WidgetGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const key = req.headers["x-inspectflow-key"];
-    if (typeof key !== "string" || !key.startsWith("if_pk_") || key.length > 100) {
+    if (
+      typeof key !== "string" ||
+      !key.startsWith("if_pk_") ||
+      key.length > 100
+    ) {
       throw new UnauthorizedException("Missing or invalid project key");
     }
 
-    const project = await this.prisma.project.findUnique({
-      where: { apiKeyPrefix: key.slice(0, 14) },
-    });
+    const project = await this.database.manager
+      .getRepository(ProjectEntity)
+      .findOne({ where: { apiKeyPrefix: key.slice(0, 14) } });
     if (!project || !safeEqual(sha256(key), project.apiKeyHash)) {
       throw new UnauthorizedException("Missing or invalid project key");
     }
 
     const origin = req.headers.origin;
     if (!origin || !project.allowedOrigins.includes(origin)) {
-      throw new ForbiddenException("This origin is not allowed for the project");
+      throw new ForbiddenException(
+        "This origin is not allowed for the project",
+      );
     }
     req.widgetProject = project;
 
@@ -76,10 +84,16 @@ export class WidgetGuard implements CanActivate {
       throw new UnauthorizedException("Token is not valid for this project");
     }
 
-    const membership = await this.prisma.membership.findUnique({
-      where: { userId_projectId: { userId: payload.sub, projectId: project.id } },
-      include: { user: { select: { id: true, name: true, email: true } } },
-    });
+    const membership = await this.database.manager
+      .getRepository(MembershipEntity)
+      .findOne({
+        where: { ...{ userId: payload.sub, projectId: project.id } },
+        relations: { user: true },
+        select: {
+          ...selectColumns(MembershipEntity),
+          ...{ user: { id: true, name: true, email: true } },
+        },
+      });
     if (!membership) {
       throw new ForbiddenException("You are not a member of this project");
     }

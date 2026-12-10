@@ -1,10 +1,11 @@
+import { MembershipEntity } from "@/providers/database/entities";
 import {
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Membership, ProjectRole } from "@prisma/client";
-import { PrismaService } from "@/providers/database/prisma.service";
+import { Membership, ProjectRole } from "@/providers/database/entities";
+import { DatabaseService } from "@/providers/database/database.service";
 
 /**
  * The single place where per-project authorization is decided.
@@ -12,7 +13,7 @@ import { PrismaService } from "@/providers/database/prisma.service";
  */
 @Injectable()
 export class ProjectAccessService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly database: DatabaseService) {}
 
   /**
    * Returns the membership or throws. Non-members get 404 so the existence of
@@ -23,9 +24,9 @@ export class ProjectAccessService {
     projectId: string,
     roles?: ProjectRole[],
   ): Promise<Membership> {
-    const membership = await this.prisma.membership.findUnique({
-      where: { userId_projectId: { userId, projectId } },
-    });
+    const membership = await this.database.manager
+      .getRepository(MembershipEntity)
+      .findOne({ where: { ...{ userId, projectId } } });
     if (!membership) throw new NotFoundException("Project not found");
     if (roles?.length && !roles.includes(membership.role)) {
       throw new ForbiddenException(

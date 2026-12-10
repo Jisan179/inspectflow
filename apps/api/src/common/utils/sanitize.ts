@@ -1,4 +1,4 @@
-import { EventType } from "@prisma/client";
+import { EventType } from "@/providers/database/entities";
 
 /**
  * Log sanitisation. Runs on the server for every captured event, whatever the
@@ -42,9 +42,7 @@ export function sanitizeUrl(value: unknown, max = 500): string | null {
     for (const key of [...url.searchParams.keys()]) {
       if (SENSITIVE_KEY.test(key)) url.searchParams.set(key, "[REDACTED]");
     }
-    const out = relative
-      ? `${url.pathname}${url.search}`
-      : url.toString();
+    const out = relative ? `${url.pathname}${url.search}` : url.toString();
     return truncate(out, max);
   } catch {
     return truncate(sanitizeText(value, max), max);
@@ -62,11 +60,21 @@ export interface SanitizedEvent {
   timestamp: Date;
 }
 
-const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+const METHODS = new Set([
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+]);
 
 const clampInt = (v: unknown, min: number, max: number) => {
   const n = Number(v);
-  return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), min), max) : null;
+  return Number.isFinite(n)
+    ? Math.min(Math.max(Math.trunc(n), min), max)
+    : null;
 };
 
 /** Validates one widget event and removes sensitive content. */
@@ -86,8 +94,14 @@ export function sanitizeEvent(raw: any): SanitizedEvent | null {
     url: sanitizeUrl(raw.url),
     statusCode: clampInt(raw.statusCode, 0, 999),
     durationMs: clampInt(raw.durationMs, 0, 600_000),
-    message: raw.message === undefined || raw.message === null ? null : sanitizeText(raw.message, 2000),
-    stack: raw.stack === undefined || raw.stack === null ? null : sanitizeText(raw.stack, 4000),
+    message:
+      raw.message === undefined || raw.message === null
+        ? null
+        : sanitizeText(raw.message, 2000),
+    stack:
+      raw.stack === undefined || raw.stack === null
+        ? null
+        : sanitizeText(raw.stack, 4000),
     timestamp: Number.isNaN(ts.getTime()) ? new Date() : ts,
   };
 }

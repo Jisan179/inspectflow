@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
-import { Copy, KeyRound, RefreshCw } from "lucide-react";
-import { Badge, Button, Card, ErrorState, Field, Loading, Modal, PageHeader, TextArea, useToast } from "@/components/ui";
+import { Copy, KeyRound, Lock, RefreshCw } from "lucide-react";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Modal, PageHeader, TextArea, useToast } from "@/components/ui";
 import { API_URL, WEB_URL, api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProject } from "@/lib/project-context";
@@ -12,10 +13,16 @@ import type { Paged } from "@/lib/types";
 
 export default function SettingsPage() {
   const { project, role } = useProject();
-  if (role !== "LEAD") return <ErrorState error={new Error("Only the Project Lead can open settings.")} />;
-  return (
+  if (role !== "LEAD") return (
     <>
       <PageHeader title="Project settings" subtitle="Widget key, allowed websites, GitHub connection and project details." />
+      <EmptyState icon={<Lock className="h-7 w-7" />} title="Settings are for Project Leads" text="Your role in this project does not include settings. Ask the Project Lead if something needs to change, such as the staging URL or GitHub connection."
+        action={<Link href={"/app/projects/" + project.id} className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brandstrong">Back to overview</Link>} />
+    </>
+  );
+  return (
+    <>
+      <PageHeader title="Project settings" subtitle="Widget key, allowed websites, GitHub connection and project details. Changes here apply to everyone in the project." />
       <div className="space-y-6">
         <DetailsCard />
         <WidgetCard key={project.apiKeyPrefix} />
@@ -95,7 +102,10 @@ function WidgetCard() {
 
   return (
     <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-semibold"><KeyRound className="h-4 w-4" aria-hidden="true" /> Widget</h2>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold"><KeyRound className="h-4 w-4" aria-hidden="true" /> Widget installation</h2>
+        <Link href={"/app/projects/" + project.id + "/widget-studio"} className="text-sm font-medium text-brand hover:underline">Open Widget Studio</Link>
+      </div>
       <p className="mb-4 text-sm text-muted">
         The widget key identifies this project. It is visible in the page source, so treat it as a public ID, not a secret.
         Protection comes from the allowed origins below, rate limits and the tester sign-in.
@@ -190,6 +200,7 @@ function GithubCard() {
 
       <h3 className="mb-2 mt-6 text-sm font-semibold">Recent webhook deliveries</h3>
       {deliveries.isLoading && <Loading />}
+      {deliveries.error && <ErrorState error={deliveries.error} retry={() => deliveries.mutate()} />}
       {deliveries.data?.items.length === 0 && <p className="text-sm text-muted">No deliveries yet.</p>}
       {deliveries.data && deliveries.data.items.length > 0 && (
         <div className="overflow-x-auto">

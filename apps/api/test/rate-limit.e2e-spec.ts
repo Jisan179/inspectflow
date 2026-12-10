@@ -4,16 +4,22 @@ process.env.WIDGET_RATE_LIMIT_PER_MIN = "3";
 
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { PrismaService } from "@/providers/database/prisma.service";
-import { WIDGET_ORIGIN, auth, createTestApp, registerUser, resetDb } from "./helpers";
+import { DatabaseService } from "@/providers/database/database.service";
+import {
+  WIDGET_ORIGIN,
+  auth,
+  createTestApp,
+  registerUser,
+  resetDb,
+} from "./helpers";
 
 describe("Rate limiting (e2e)", () => {
   let app: INestApplication;
-  let prisma: PrismaService;
+  let database: DatabaseService;
 
   beforeAll(async () => {
-    ({ app, prisma } = await createTestApp());
-    await resetDb(prisma);
+    ({ app, database } = await createTestApp());
+    await resetDb(database);
   });
   afterAll(() => app.close());
 

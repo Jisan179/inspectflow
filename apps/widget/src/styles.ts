@@ -4,11 +4,11 @@ export const STYLES = `
 * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .launcher {
   position: fixed; bottom: 20px; z-index: 2147483000; display: flex; align-items: center; gap: 8px;
-  background: #1f2a44; color: #fff; border: 0; border-radius: 999px; padding: 12px 18px;
+  background: var(--if-launcher, #1f2a44); color: #fff; border: 0; border-radius: 999px; padding: 12px 18px;
   font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(15,23,42,.35);
 }
 .launcher.right { right: 20px; } .launcher.left { left: 20px; }
-.launcher:hover { background: #2c3b5e; } .launcher:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #7aa2ff; outline-offset: 2px; }
+.launcher:hover { filter: brightness(.92); } .launcher:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #7aa2ff; outline-offset: 2px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff6369; }
 .backdrop { position: fixed; inset: 0; z-index: 2147483001; background: rgba(15,23,42,.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .card { background: #fff; color: #1b2438; border-radius: 14px; padding: 22px; width: 100%; max-width: 420px; max-height: 94vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.4); }

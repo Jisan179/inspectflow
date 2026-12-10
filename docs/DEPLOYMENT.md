@@ -1,6 +1,6 @@
 # Deployment guide (free tier)
 
-**Current state: deployed (14 November 2026).** Dashboard: https://inspectflow-web-seven.vercel.app, API: https://inspectflow-api.onrender.com (health at `/health`), staging demo: https://inspectflow-staging.vercel.app. Demo data is loaded and a read-only production smoke test passed 21/21 (see [TEST_REPORT.md](TEST_REPORT.md)). The sections below are kept as the original walkthrough for redeploying from scratch.
+**Previous deployment (14 November 2026).** The URLs below refer to the existing hosted version. Deploy this checkout separately to use the TypeORM and browser-session changes. Dashboard: https://inspectflow-web-seven.vercel.app, API: https://inspectflow-api.onrender.com (health at `/health`), staging demo: https://inspectflow-staging.vercel.app. Demo data is loaded and a read-only production smoke test passed 21/21 (see [TEST_REPORT.md](TEST_REPORT.md)). The sections below are kept as the original walkthrough for redeploying from scratch.
 
 **Reset the demo data:** in the Render dashboard set the env var `RUN_SEED=true` and save (the next boot runs the seed inside Render, where the secrets live), then set it back to `false`. Leaving it `true` would wipe reported tickets on every restart. The daily keep-alive ping is enabled (repository variable `API_URL` is set).
 
@@ -16,7 +16,7 @@ Both options from the brief were evaluated against vendor pages and current arti
 | **Neon Free** (Postgres) | 1 GB storage per project in the current FAQ (older pages say 0.5 GB), compute suspends after 5 minutes and wakes on demand ([Neon FAQ](https://neon.com/faqs/free-plan-limits-and-quotas)) | Works, with an extra short wake delay on the first query. |
 | **Cloudflare R2** (storage) | 10 GB storage, 1 million writes and 10 million reads per month, free egress ([summary](https://freetier.co/alternatives/cloudflare-r2)). One source says no card is needed; I could not confirm this on Cloudflare's own page. | Good if it does not ask for a payment method on your account. |
 
-**Chosen: Option A.** Vercel (dashboard and staging site) + Render (API) + **Supabase** for both PostgreSQL and private S3-compatible storage. One account covers database and files, no card is expected, and the project stays on PostgreSQL + Prisma. **Option B** (Neon + R2) is a drop-in alternative: only `DATABASE_URL` and the `S3_*` variables change.
+**Chosen: Option A.** Vercel (dashboard and staging site) + Render (API) + **Supabase** for both PostgreSQL and private S3-compatible storage. One account covers database and files, no card is expected, and the project stays on PostgreSQL + TypeORM. **Option B** (Neon + R2) is a drop-in alternative: only `DATABASE_URL` and the `S3_*` variables change.
 
 Not verified by me (check in your dashboards): Supabase's S3-compatible endpoint wording and the exact connection-string format; neither could be confirmed from the search results.
 
@@ -45,7 +45,7 @@ git push -u origin main
 ## 4. Supabase: database and storage (YOU)
 
 1. New project, choose a region near Render's *Singapore* region, set a database password (keep it in a password manager).
-2. **Database URL.** Project Settings, Database, Connection string. Use the **Session pooler** string (port 5432). Render's free instances do not use IPv6, so the direct connection string may not work. Append `?connection_limit=5` if Prisma warns about connections. This is `DATABASE_URL`.
+2. **Database URL.** Project Settings, Database, Connection string. Use the **Session pooler** string (port 5432). Render's free instances do not use IPv6, so the direct connection string may not work. This is `DATABASE_URL`.
 3. **Storage.** Storage, New bucket `inspectflow-screenshots`, keep **Private** (do not tick public). Then Storage settings, S3 connection: copy the endpoint (looks like `https://<project-ref>.storage.supabase.co/storage/v1/s3`) and the region, and create an access key pair. These become `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Keep `S3_FORCE_PATH_STYLE=true`.
 
 (Option B instead: Neon connection string for `DATABASE_URL`; Cloudflare R2 bucket, endpoint `https://<account-id>.r2.cloudflarestorage.com`, region `auto`, and an R2 API token with object read and write.)
@@ -54,11 +54,11 @@ git push -u origin main
 
 1. New, Blueprint, pick your repository. Render reads [render.yaml](../render.yaml).
 2. Fill the prompted values: `DATABASE_URL`, `S3_*`, and for now `PUBLIC_API_URL`, `FRONTEND_URL` and `CORS_ORIGINS` with placeholder `https://example.com` (you fix them in step 7).
-3. Wait for the first deploy. The start command runs `prisma migrate deploy` (creates all tables) and then the API.
+3. Wait for the first deploy. The start command runs `pnpm migration:run` (creates all tables) and then the API.
 4. Note the service URL, for example `https://inspectflow-api.onrender.com`. Set `PUBLIC_API_URL` to it (this is used in signed file links and the webhook URL).
 5. Open `<url>/health`. Expected: `{"status":"ok","database":"up",...}`. The first call can take up to a minute.
 
-Build and start commands, for reference: build `npm install -g pnpm@12.16.1 && pnpm install --frozen-lockfile && pnpm --filter @inspectflow/api build`; start `cd apps/api && npx prisma migrate deploy && node dist/main`; health check `/health`.
+Build and start commands, for reference: build `npm install -g pnpm@12.16.1 && pnpm install --frozen-lockfile && pnpm --filter @inspectflow/api build`; start `cd apps/api && pnpm migration:run && node dist/main`; health check `/health`.
 
 ## 6. Vercel: dashboard and demo staging site (YOU)
 

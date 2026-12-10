@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { ProjectRole } from "@prisma/client";
+import { ProjectRole } from "@/providers/database/entities";
 import { PROJECT_ROLES_KEY } from "@/common/decorators/project-roles.decorator";
 import { ProjectAccessService } from "./project-access.service";
 

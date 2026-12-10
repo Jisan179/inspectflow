@@ -2,16 +2,21 @@
 
 Status words used: **Verified** = covered by an automated test or a recorded manual run (see [TEST_REPORT.md](TEST_REPORT.md)). **Implemented** = built and type-checked but not independently verified. **Not done** = absent. **External** = needs your accounts or authorisation.
 
-## 1. Conflict decisions
+## 1. CSC4161 final software checklist
 
-| Conflict | Decision and consequence |
+| Item | Local Section B build |
 | --- | --- |
-| Proposal says **Prisma**; instructor taught **TypeORM**; the Project Guide "assumes NestJS with TypeORM" but says the same requirements apply with the equivalent tools if the instructor accepts another stack. | Prisma is used, as the proposal states. It meets the guide's "relational database accessed through an ORM, relations, foreign keys, migrations, transactions" wording. **Action for you:** confirm with your instructor that Prisma is acceptable. If not, the data layer would have to be rewritten with TypeORM entities (roughly the services and `prisma/`); the controllers and DTOs would stay. |
-| Proposal lists Konva in the "Frontend app" row. | The Konva editor lives in the **widget** because that is where the screenshot is taken (the staging site, not the dashboard). The dashboard only displays annotated images. Behaviour matches the proposal's journey. |
-| Proposal says "S3 / Uploadthing". | S3-compatible storage only (Uploadthing not used). |
-| Brief says "Redis and Bull only if justified". | Not used. There is no background work that needs a queue; rate limiting uses the in-memory Throttler. |
-| Instructor code uses `argon2`; proposal and guide say bcrypt. | bcrypt, as required by the proposal and the guide. |
-| Guide says a frontend is not required. | A frontend was built because the brief asks for a client-ready product. All requirements are still reachable through Swagger. |
+| Backend stack | NestJS and PostgreSQL through TypeORM. Migrations create a fresh schema or adopt the matching schema from the GitHub version. |
+| CRUD and transactions | Projects, memberships, tickets and builds each support create, list, read, update and delete. List endpoints expose pagination. Tests verify that a forced transaction failure rolls back ticket creation and build approval. |
+| API behavior | JWT and project-role guards, bcrypt, create/update DTOs, global validation, consistent errors, CORS and Swagger. |
+| Frontend | 12 App Router pages with the original InspectFlow design. React forms use client state and validation. Project data comes from NestJS. |
+| Browser authentication | Section B style server-side cookie handling. The Next.js gateway sets HttpOnly cookies, rotates and revokes the refresh token, and applies route protection. |
+| Evidence | 163 API tests, 21 widget tests, production builds, and Chrome checks for all 12 pages and the session workflow. |
+| Proposal | Five-page CSC4161 proposal in this checkout. Confirm the group and faculty details, responsibilities and Figma links before submission. |
+| Figma and final report | Scheduled as the next phase. |
+| Git contribution and live demo | Preserve each member's genuine contribution and verify the final deployment from this version. The existing hosted build predates this local update. |
+
+The Final/Sec-B exercises illustrate App Router navigation, reusable React components, controlled form state, Zod and HttpOnly cookies. The examples were used as implementation references for InspectFlow's existing domain.
 
 ## 2. Proposal traceability
 
@@ -83,54 +88,9 @@ All 11 entities exist with the proposal's fields and relationships ([ARCHITECTUR
 | Delete data with the project | Verified | project deletion tests (rows and files) |
 | HTTPS, restricted CORS, env secrets, audit logging of approvals and role changes | CORS, env secrets, audit log **Verified**. HTTPS **External** (provided by Vercel and Render once deployed) | |
 
-## 3. Project Guide checklist (CSC4161)
+## 3. Verification references
 
-### Minimum requirements (section 4): all five
-
-| Requirement | Status | Evidence |
-| --- | --- | --- |
-| **Multiple entities with CRUD**: at least four related entities; create, list, get by id, update, delete; 201 on create, 404 when missing; paginated lists | Met | Projects (all five operations), Tickets (list, create, get, patch, delete), Builds (list, create, get, patch, delete), Comments (list, create, patch, delete), Members (list, get, create, patch, delete). Pagination: tickets, comments, webhook deliveries always; projects, members, builds opt-in. See [API_REFERENCE.md](API_REFERENCE.md) |
-| **Database integration and a transaction that rolls back** | Met | PostgreSQL through Prisma with foreign keys and migrations. Transactions: ticket creation (counter, ticket, evidence, log), build decision (locked), webhook (delivery plus ticket updates). `crud-extras.e2e-spec.ts` forces a failure in the last step and proves the earlier steps are undone |
-| **JWT auth and authorization**: register, login, bcrypt, protected routes, at least two roles with guards | Met | three project roles; 401 without token, 403 for the wrong role (`auth.e2e-spec.ts`, `projects-authz.e2e-spec.ts`) |
-| **Input validation with DTOs**: separate create and update DTOs, global ValidationPipe stripping unknown fields, 400 naming the field | Met | `CreateProjectDto`/`UpdateProjectDto`, `CreateBuildDto`/`UpdateBuildDto`, `CreateTicketDto`/`UpdateTicketDto`; `whitelist` and `forbidNonWhitelisted` in `app.setup.ts` |
-| **HTTP exception handling**: built-in exceptions, one error shape, no stack traces, duplicate key to 409 | Met | `AllExceptionsFilter`; 404, 409, 403 tests |
-
-### Bonus requirements (section 5)
-
-| Feature | Status | Where it is used |
-| --- | --- | --- |
-| Middleware | Built | `RequestLoggerMiddleware`: method, path, status, duration, request id; query strings dropped so tokens never reach logs |
-| Custom decorators | Built | `@Public()`, `@CurrentUser()`, `@CurrentMembership()`, `@ProjectRoles(...)` |
-| Mailer | **Not built** | optional e-mail notifications are future work |
-| Swagger UI | Built | `/api/docs` with bearer auth; the Nest Swagger plugin infers DTO schemas |
-| Interceptors | Built | `TimingInterceptor` sets `X-Response-Time` |
-| Audit log | Built | `ActivityLog` records ticket changes, approvals, role changes, key rotation, GitHub connection |
-| Env | Built | Zod-validated config, `.env.example` committed, no secrets in Git |
-| Migrations | Built | Prisma migrations in `apps/api/prisma/migrations`; a fresh database is built only from them |
-| Response manipulation | Built | password hashes, key hashes and webhook secrets never returned; pagination metadata |
-| Database transaction (advanced) | Built | `SELECT ... FOR UPDATE` on the build row during approval; concurrent decisions produce exactly one record (tested) |
-
-### Deliverables (sections 1 and 10)
-
-| Item | Status |
-| --- | --- |
-| Working source in a Git repository with README, `.env.example`, migrations | Done. `git init` was run; **no commit has been made** (you asked to keep source control safe). Commits from every group member are for you and your team |
-| Proposal (2 to 3 pages) | You already have `InspectFlow_Project_Proposal.docx` |
-| Project report (docx or PDF), 7 parts: cover with AI-usage table, background, requirements, diagrams, normalization, API list, screenshots | **Not produced.** Material you can reuse: ER diagram ([ARCHITECTURE.md](ARCHITECTURE.md)), API list ([API_REFERENCE.md](API_REFERENCE.md)), requirements ([this file](COMPLIANCE.md)), test evidence ([TEST_REPORT.md](TEST_REPORT.md)). You must write the contribution and AI-usage table honestly yourself, and take the screenshots (including 401, 403, 400, 409 and a rollback) |
-| Database normalization walk-through (UNF to 3NF) | Not written; the schema is in 3NF (every non-key column depends on the key, repeated user and project data lives in `User` and `Project`). The widget events table keeps one row per event, not repeating groups |
-| Live demo | Local demo ready ([DEMO_SCRIPT.md](DEMO_SCRIPT.md)); public URL **External** |
-| Every member can explain every module | Use [CORE_MODULES.md](CORE_MODULES.md) and [DEFENSE_QA.md](DEFENSE_QA.md) |
-
-## 4. Brief's acceptance criteria
-
-| Criterion | Status |
-| --- | --- |
-| Professional interface, frontend and backend integrated, PostgreSQL persistence | Done and verified in a browser |
-| Project and member management, widget, screenshot capture and annotation, evidence | Done and verified |
-| Complete lifecycle, GitHub PR linking and verified webhook, builds, client approval | Done and verified (webhook with signed test requests) |
-| Secure screenshot storage | Local driver verified; S3 driver implemented |
-| Demonstration staging site | Done |
-| Reproducible local installation | Done ([README.md](../README.md)); Docker path unverified |
-| Deployment-ready configuration | Done (`render.yaml`, Vercel settings, CI); **not deployed** |
-| Verified public hosting | **Not done, External** |
-| Test results and documentation | Done |
+- [REST endpoints and errors](API_REFERENCE.md)
+- [Current architecture](ARCHITECTURE.md)
+- [Test report and earlier demo evidence](TEST_REPORT.md)
+- [CSC4161 proposal](InspectFlow_CSC4161_Proposal.pdf)
