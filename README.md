@@ -14,6 +14,7 @@ This is a university software engineering project (CSC4161). The course proposal
 | Demo staging site (report bugs here) | https://inspectflow-staging.vercel.app |
 | API and Swagger | https://inspectflow-api.onrender.com/api/docs |
 | One-click demo | https://inspectflow-web-seven.vercel.app/login?demo=lead |
+| Video walkthrough (2:43) | https://youtu.be/lzN-lKxzHi4 |
 
 The free API sleeps after 15 idle minutes, so the first request can take up to a minute.
 
