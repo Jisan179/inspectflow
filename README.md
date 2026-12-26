@@ -16,7 +16,7 @@ This is a university software engineering project (CSC4161). The course proposal
 | One-click demo | https://inspectflow-web-seven.vercel.app/login?demo=lead |
 | Video walkthrough (2:43) | https://youtu.be/lzN-lKxzHi4 |
 
-The free API sleeps after 15 idle minutes, so the first request can take up to a minute.
+The free API sleeps after 15 idle minutes, and waking it can take more than a minute. The sign-in and registration pages show a *waking up* message, wait for the server and then continue on their own.
 
 ---
 
@@ -207,6 +207,12 @@ Created by the seed. They are fictional; never run the seed against a database t
 
 The login page lists the four roles as one-click buttons, and `/login?demo=<lead|dev|tester|client>` signs in directly. Set `NEXT_PUBLIC_SHOW_DEMO=false` to hide them on a public deployment.
 
+### Signing in when the server is asleep
+
+Before sending a sign-in or registration, the dashboard checks the API health endpoint through its own gateway (`/api/inspectflow/health`). If the server does not answer, it shows a *waking up* message, checks again every 5 seconds for up to about two and a half minutes, then signs you in. Opening the landing or sign-in page already starts waking the server.
+
+Sign-in and registration are limited to `AUTH_RATE_LIMIT_PER_MIN` attempts per IP **and account** each minute, with a ceiling of ten times that per IP. The dashboard calls the API from its own server, so all dashboard users share one IP address; counting per account keeps one person's attempts from blocking everyone else.
+
 ---
 
 ## Configuration
@@ -228,7 +234,8 @@ All variables are validated with Zod at start-up ([app.config.ts](apps/api/src/c
 | `STORAGE_DRIVER` | `local` (development) or `s3` | `local` |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | S3-compatible bucket | see template |
 | `SIGNED_URL_TTL_SECONDS` | Lifetime of screenshot links | `300` |
-| `WIDGET_MAX_PAYLOAD_KB`, `WIDGET_RATE_LIMIT_PER_MIN`, `AUTH_RATE_LIMIT_PER_MIN` | Request size and rate limits | `2048`, `20`, `10` |
+| `WIDGET_MAX_PAYLOAD_KB`, `WIDGET_RATE_LIMIT_PER_MIN` | Widget request size and rate limit | `2048`, `20` |
+| `AUTH_RATE_LIMIT_PER_MIN` | Sign-in and registration attempts per IP and account; the per-IP ceiling is ten times this | `10` |
 | `SCREENSHOT_RETENTION_DAYS` | Delete screenshots of verified tickets after N days (0 keeps them) | `0` |
 
 ### Dashboard (`apps/web/.env.local`)
@@ -328,7 +335,7 @@ If the existing schema does not match, the migration stops with an error and Ren
 - Screenshots live in private storage behind expiring signed links. Blurred areas are destroyed before upload.
 - Tokens, cookies and passwords are stripped from captured console and network data.
 - GitHub webhooks are verified with an HMAC signature and replay protection.
-- Rate limits are per instance and in memory.
+- Sign-in and registration attempts are limited per account and per IP. All rate limits are per instance and in memory.
 
 ---
 
@@ -357,7 +364,7 @@ Parts of the documents in `docs/` were written for Release 1 (Prisma) and descri
 - Email notifications are not implemented. Notifications appear in the dashboard.
 - There are no automated browser tests. The dashboard flows were checked with scripted browser runs against a local production build (Chromium only).
 - html2canvas redraws the page from the DOM, so some CSS, cross-origin images and iframes can differ in a screenshot.
-- Free hosting sleeps when idle and Supabase pauses an inactive project after a week.
+- Free hosting sleeps when idle and Supabase pauses an inactive project after a week. Sign-in waits for a sleeping server, but the wait itself remains. Pinging the API `/health` URL every 10 minutes with an uptime monitor keeps the server awake.
 
 More in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
@@ -367,6 +374,7 @@ More in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| **v2.0.2** | 26 Dec 2026 | Sign-in waits for a sleeping server; login limit counted per account |
 | **v2.0.1** | 10 Dec 2026 | Fixes the first migration on a database created by Release 1 |
 | **v2.0.0** | 10 Dec 2026 | TypeORM backend, QA workspace, session gateway, redesigned dashboard |
 | v1.0.0 | 14 Nov 2026 | First public release: NestJS with Prisma, deployed on Vercel, Render and Supabase |
