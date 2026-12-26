@@ -35,6 +35,29 @@ describe("Rate limiting (e2e)", () => {
     expect(codes.slice(3)).toEqual([429, 429]);
   });
 
+  // The dashboard server is one IP for everybody, so one account being blocked
+  // must not block the others, while guessing across accounts stays limited.
+  it("counts login attempts per account, with a ceiling per IP", async () => {
+    const attempt = (email: string) =>
+      request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email, password: "WrongPassword1" })
+        .then((res) => res.status);
+
+    // x@ is already blocked by the test above; a different account is not.
+    expect(await attempt("x@example.test")).toBe(429);
+    expect(await attempt("y@example.test")).toBe(401);
+    // Spelling the same address differently does not buy more attempts.
+    expect(await attempt("Y@Example.test ")).not.toBe(429);
+
+    const codes: number[] = [];
+    for (let i = 0; i < 30; i++)
+      codes.push(await attempt(`spray${i}@example.test`));
+    // Ceiling is 3 x 10 = 30 attempts for this IP, including the earlier ones.
+    expect(codes[0]).toBe(401);
+    expect(codes[codes.length - 1]).toBe(429);
+  });
+
   it("throttles widget endpoints per client", async () => {
     // Use a fresh project key; the key itself is unknown so each call is 401,
     // but the throttler counts them and starts answering 429.

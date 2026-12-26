@@ -72,10 +72,13 @@ async function route(req: NextRequest, { params }: Context) {
     ["/auth/login", "/auth/register", "/auth/refresh"].includes(path);
   const refreshing = method === "POST" && path === "/auth/refresh";
   const loggingOut = method === "POST" && path === "/auth/logout";
+  // Public health check, used to wake a sleeping API before signing in.
+  const health = method === "GET" && path === "/health";
   if (
     !modules.has(segments[0]) &&
     !issuing &&
     !loggingOut &&
+    !health &&
     !(method === "GET" && path === "/auth/me")
   ) {
     return failure(404, "Route not found");
@@ -97,7 +100,7 @@ async function route(req: NextRequest, { params }: Context) {
       new NextResponse(null, { status: 204, headers: noStore }),
     );
   if (refreshing && !refreshToken) return failure(401, "Sign in to continue");
-  if (!issuing && !loggingOut && !accessToken)
+  if (!issuing && !loggingOut && !health && !accessToken)
     return failure(401, "Sign in to continue");
 
   const base = (
@@ -120,7 +123,7 @@ async function route(req: NextRequest, { params }: Context) {
       signal: AbortSignal.timeout(20000),
       headers: {
         ...(body ? { "Content-Type": "application/json" } : {}),
-        ...(!issuing && !loggingOut && accessToken
+        ...(!issuing && !loggingOut && !health && accessToken
           ? { Authorization: "Bearer " + accessToken }
           : {}),
       },

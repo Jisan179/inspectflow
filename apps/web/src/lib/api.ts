@@ -84,7 +84,9 @@ export async function api<T = any>(
       ? data.message.join(", ")
       : data?.message;
     throw new ApiError(
-      message || "Request failed (" + response.status + ")",
+      response.status === 429
+        ? "Too many requests right now. Wait a minute, then try again."
+        : message || "Request failed (" + response.status + ")",
       response.status,
     );
   }

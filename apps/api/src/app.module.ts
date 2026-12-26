@@ -2,6 +2,10 @@ import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { env } from "@/config";
+import {
+  AUTH_IP_CEILING_FACTOR,
+  isNotSignIn,
+} from "@/common/utils/auth-throttle";
 import { AppController } from "@/app.controller";
 import { TimingInterceptor } from "@/common/interceptors/timing.interceptor";
 import { JwtGuard } from "@/common/guards/jwt.guard";
@@ -26,6 +30,12 @@ import { QaModule } from "@/modules/qa/qa.module";
     // General limit per IP; stricter limits are set on login and widget routes.
     ThrottlerModule.forRoot([
       { ttl: 60_000, limit: env.NODE_ENV === "test" ? 10_000 : 300 },
+      {
+        name: "authIp",
+        ttl: 60_000,
+        limit: env.AUTH_RATE_LIMIT_PER_MIN * AUTH_IP_CEILING_FACTOR,
+        skipIf: isNotSignIn,
+      },
     ]),
     DatabaseModule,
     StorageModule,

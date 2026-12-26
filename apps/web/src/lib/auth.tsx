@@ -10,13 +10,26 @@ import {
 } from "react";
 import { api, ApiError } from "./api";
 import type { User } from "./types";
+import { waitForApi } from "./wake";
+
+async function requireApi(onSlow?: () => void) {
+  if (!(await waitForApi(onSlow)))
+    throw new Error(
+      "The server is still waking up. Wait a minute, then try again.",
+    );
+}
 
 interface AuthState {
   user: User | null;
   loading: boolean;
   error: Error | null;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, onSlow?: () => void) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    onSlow?: () => void,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -52,7 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     refreshUser,
-    login: async (email, password) => {
+    login: async (email, password, onSlow) => {
+      await requireApi(onSlow);
       const result = await api<{ user: User }>("/auth/login", {
         method: "POST",
         body: { email, password },
@@ -61,7 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       setUser(result.user);
     },
-    register: async (name, email, password) => {
+    register: async (name, email, password, onSlow) => {
+      await requireApi(onSlow);
       const result = await api<{ user: User }>("/auth/register", {
         method: "POST",
         body: { name, email, password },

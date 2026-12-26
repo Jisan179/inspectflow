@@ -7,8 +7,15 @@ import { AuthService } from "./auth.service";
 import { LoginDto, RefreshDto, RegisterDto } from "./dto/auth.dto";
 
 import { env } from "@/config";
+import { accountTracker } from "@/common/utils/auth-throttle";
 
-const authLimit = { default: { limit: env.AUTH_RATE_LIMIT_PER_MIN, ttl: 60_000 } };
+const authLimit = {
+  default: {
+    limit: env.AUTH_RATE_LIMIT_PER_MIN,
+    ttl: 60_000,
+    getTracker: accountTracker,
+  },
+};
 
 @ApiTags("Auth")
 @Controller("auth")

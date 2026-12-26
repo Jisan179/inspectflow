@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { prewarmApi } from "@/lib/wake";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Enter your name (at least 2 characters)").max(80),
@@ -20,6 +21,9 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waking, setWaking] = useState(false);
+
+  useEffect(() => prewarmApi(), []);
 
   useEffect(() => {
     if (user) router.replace("/app/projects");
@@ -39,11 +43,12 @@ export default function RegisterPage() {
     setErrors({});
     setBusy(true);
     try {
-      await register(parsed.data.name, parsed.data.email, parsed.data.password);
+      await register(parsed.data.name, parsed.data.email, parsed.data.password, () => setWaking(true));
       router.replace("/app/projects");
     } catch (err) {
       setFormError((err as Error).message);
       setBusy(false);
+      setWaking(false);
     }
   }
 
@@ -51,6 +56,9 @@ export default function RegisterPage() {
     <>
       <h1 className="text-3xl font-bold">Create your account</h1>
       <p className="mt-1.5 text-sm text-muted">Start a project of your own, or get added to one by your project lead. It takes under a minute.</p>
+      <p role="status" aria-live="polite" className={waking ? "mt-4 rounded-lg bg-brandsoft px-3 py-2 text-sm font-medium" : "sr-only"}>
+        {waking ? "The free server was asleep and is waking up. This can take a minute or two; keep this page open." : ""}
+      </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <Field label="Full name" name="name" autoComplete="name" placeholder="Maya Rahman" value={form.name} onChange={set("name")} error={errors.name} />
         <Field label="Email" name="email" type="email" autoComplete="username" spellCheck={false} placeholder="you@company.com" value={form.email} onChange={set("email")} error={errors.email} />

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { prewarmApi } from "@/lib/wake";
 
 const links = [
   { href: "#how", label: "How it works" },
@@ -14,6 +15,9 @@ const links = [
 export function LandingNav() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+
+  // Visitors usually try the demo next, so start waking the API now.
+  useEffect(() => prewarmApi(), []);
 
   useEffect(() => {
     if (!open) return;

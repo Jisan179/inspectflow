@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Button, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { prewarmApi } from "@/lib/wake";
 
 const schema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -31,7 +32,11 @@ export default function LoginPage() {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState("");
+  const [waking, setWaking] = useState(false);
   const autoRan = useRef(false);
+  const onSlow = () => setWaking(true);
+
+  useEffect(() => prewarmApi(), []);
 
   useEffect(() => {
     if (user) router.replace("/app/projects");
@@ -40,11 +45,12 @@ export default function LoginPage() {
   async function signInAs(account: (typeof DEMO)[number]) {
     setFormError(""); setErrors({}); setDemoBusy(account.key);
     try {
-      await login(account.email, DEMO_PASSWORD);
+      await login(account.email, DEMO_PASSWORD, onSlow);
       router.replace("/app/projects");
     } catch (err) {
       setFormError((err as Error).message);
       setDemoBusy("");
+      setWaking(false);
     }
   }
 
@@ -71,11 +77,12 @@ export default function LoginPage() {
     setErrors({});
     setBusy(true);
     try {
-      await login(parsed.data.email, parsed.data.password);
+      await login(parsed.data.email, parsed.data.password, onSlow);
       router.replace("/app/projects");
     } catch (err) {
       setFormError((err as Error).message);
       setBusy(false);
+      setWaking(false);
     }
   }
 
@@ -85,7 +92,9 @@ export default function LoginPage() {
     <>
       <h1 className="text-3xl font-bold">Sign in</h1>
       <p className="mt-1.5 text-sm text-muted">Pick up where you left off: your projects, tickets and builds.</p>
-      <p role="status" aria-live="polite" className={signingDemo ? "mt-4 rounded-lg bg-brandsoft px-3 py-2 text-sm font-medium" : "sr-only"}>{signingDemo ? `Signing you in as ${signingDemo.label}…` : ""}</p>
+      <p role="status" aria-live="polite" className={signingDemo || waking ? "mt-4 rounded-lg bg-brandsoft px-3 py-2 text-sm font-medium" : "sr-only"}>
+        {waking ? "The free server was asleep and is waking up. This can take a minute or two; keep this page open." : signingDemo ? `Signing you in as ${signingDemo.label}…` : ""}
+      </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <Field label="Email" name="email" type="email" autoComplete="username" spellCheck={false} placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
