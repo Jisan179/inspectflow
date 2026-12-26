@@ -14,9 +14,22 @@ This is a university software engineering project (CSC4161). The course proposal
 | Demo staging site (report bugs here) | https://inspectflow-staging.vercel.app |
 | API and Swagger | https://inspectflow-api.onrender.com/api/docs |
 | One-click demo | https://inspectflow-web-seven.vercel.app/login?demo=lead |
-| Video walkthrough (2:43) | https://youtu.be/lzN-lKxzHi4 |
 
 The free API sleeps after 15 idle minutes, and waking it can take more than a minute. The sign-in and registration pages show a *waking up* message, wait for the server and then continue on their own.
+
+---
+
+## Demo video
+
+[![Watch the InspectFlow walkthrough on YouTube](https://i.ytimg.com/vi/uupQVRchj7U/maxresdefault.jpg)](https://youtu.be/uupQVRchj7U)
+
+A 29-minute walkthrough of every role and main feature. Click the picture to watch it, or use this link:
+
+| | |
+|:---|:---|
+| ▶️ **Watch online** | [youtu.be/uupQVRchj7U](https://youtu.be/uupQVRchj7U) |
+
+Recorded on a local demo copy with fictional accounts. The GitHub merge is shown with a signed test webhook.
 
 ---
 
