@@ -25,7 +25,8 @@ export default function SettingsPage() {
       <PageHeader title="Project settings" subtitle="Widget key, allowed websites, GitHub connection and project details. Changes here apply to everyone in the project." />
       <div className="space-y-6">
         <DetailsCard />
-        <WidgetCard key={project.apiKeyPrefix} />
+        {/* Keyed by project, not by key prefix: rotating changes the prefix, and a remount would drop the new key before it is shown. */}
+        <WidgetCard key={project.id} />
         <GithubCard />
         <DangerCard />
       </div>
